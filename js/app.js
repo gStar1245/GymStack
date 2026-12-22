@@ -54,7 +54,11 @@ const App = (() => {
 
     // Enter 키
     document.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && currentTab === 'timer') Timer.handleCardTap();
+      if (e.key !== 'Enter' || currentTab !== 'timer') return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (document.querySelector('.sheet-panel.open')) return;
+      Timer.handleCardTap();
     });
 
     // 기록 복사
@@ -143,7 +147,7 @@ const App = (() => {
   }
 
   function resetAll() {
-    const defaultTemplate = TEMPLATES[0];
+    const defaultTemplate = DEFAULT_TEMPLATES[0];
     Timer.startSession(defaultTemplate.exercises.map(e => ({...e})), defaultTemplate.name);
   }
 

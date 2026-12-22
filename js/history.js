@@ -137,7 +137,7 @@ const HistoryUI = (() => {
         const totalVol = r.exercises.reduce((s, e) => s + (e.volume || 0), 0);
         item.innerHTML =
           '<div class="history-item-top">' +
-            '<span class="history-routine-name">' + r.routineName + '</span>' +
+            '<span class="history-routine-name">' + escHtml(r.routineName) + '</span>' +
             '<span class="history-duration">' + r.durationMin + '분</span>' +
             '<button class="history-del-btn" title="기록 삭제">×</button>' +
           '</div>' +
@@ -172,7 +172,7 @@ const HistoryUI = (() => {
       item.className = 'detail-ex-item';
       const vol = ex.volume > 0 ? ex.weight + 'kg × ' + ex.reps + '회 × ' + ex.setsCompleted + '세트 = ' + ex.volume + 'kg' : ex.setsCompleted + '/' + ex.sets + '세트';
       item.innerHTML =
-        '<span class="detail-ex-name">' + ex.name + '</span>' +
+        '<span class="detail-ex-name">' + escHtml(ex.name) + '</span>' +
         '<span class="detail-ex-vol ' + (ex.setsCompleted >= ex.sets ? 'done' : '') + '">' + vol + '</span>';
       exList.appendChild(item);
     });

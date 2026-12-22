@@ -1,6 +1,7 @@
 // ── 타이머 모듈 ───────────────────────────────────────
 const Timer = (() => {
   let restTimer = null;
+  let restEndAt = 0;
   let elapsedTimer = null;
   let wakeLock = null;
 
@@ -15,7 +16,9 @@ const Timer = (() => {
   }
 
   document.addEventListener('visibilitychange', async () => {
-    if (wakeLock !== null && document.visibilityState === 'visible') await requestWakeLock();
+    if (document.visibilityState !== 'visible') return;
+    if (wakeLock !== null) await requestWakeLock();
+    if (Session.resting) tickRest();
   });
 
   // ── 오디오 ────────────────────────────────────────
@@ -28,6 +31,7 @@ const Timer = (() => {
     if (!Settings.soundEnabled) return;
     try {
       const ctx = getAudioCtx();
+      if (ctx.state === 'suspended') ctx.resume();
       tones.forEach(([freq, start, dur]) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.connect(g); g.connect(ctx.destination);
@@ -74,8 +78,8 @@ const Timer = (() => {
       '<div class="select-routine-row">' +
         '<div class="select-routine-info">' +
           badgeHtml +
-          '<div class="select-routine-name">' + name + '</div>' +
-          '<div class="select-routine-meta">' + meta + '</div>' +
+          '<div class="select-routine-name">' + escHtml(name) + '</div>' +
+          '<div class="select-routine-meta">' + escHtml(meta) + '</div>' +
         '</div>' +
         '<div class="select-item-actions">' +
           '<button class="select-start-btn">시작</button>' +
@@ -83,7 +87,7 @@ const Timer = (() => {
       '</div>' +
       '<div class="select-preview-body" style="display:none;">' +
         exercises.map(ex =>
-          '<div class="preview-ex-item"><span class="preview-ex-name">' + ex.name + '</span><span class="preview-ex-sets">' + ex.sets + '세트</span></div>'
+          '<div class="preview-ex-item"><span class="preview-ex-name">' + escHtml(ex.name) + '</span><span class="preview-ex-sets">' + ex.sets + '세트</span></div>'
         ).join('') +
       '</div>';
 
@@ -111,9 +115,12 @@ const Timer = (() => {
     requestAnimationFrame(() => {
       if (wrap) wrap.classList.toggle('no-overflow', list.scrollHeight <= list.clientHeight);
     });
-    list.addEventListener('scroll', () => {
-      if (wrap) wrap.classList.toggle('no-overflow', list.scrollTop + list.clientHeight >= list.scrollHeight - 4);
-    }, { passive: true });
+    if (!list.dataset.scrollBound) {
+      list.dataset.scrollBound = '1';
+      list.addEventListener('scroll', () => {
+        if (wrap) wrap.classList.toggle('no-overflow', list.scrollTop + list.clientHeight >= list.scrollHeight - 4);
+      }, { passive: true });
+    }
   }
 
   function _renderSelectTemplates() {
@@ -168,20 +175,26 @@ const Timer = (() => {
   function startRest(isExerciseDone, nextIdx = -1) {
     Session.resting = true;
     Session.restRemaining = Settings.restDuration;
+    restEndAt = Date.now() + Settings.restDuration * 1000;
     Session.pendingNext = nextIdx;
     TimerUI.render();
     TimerUI.startProgressBar(Settings.restDuration);
-    restTimer = setInterval(() => {
-      Session.restRemaining--;
-      if (Session.restRemaining <= 0) {
-        clearInterval(restTimer);
-        Session.resting = false;
-        if (Session.pendingNext !== -1) { Session.exIdx = Session.pendingNext; Session.pendingNext = -1; }
-        playRestEnd(); vibrateLong(); TimerUI.render();
-      } else {
-        TimerUI.updateRestDisplay(Session.restRemaining);
-      }
-    }, 1000);
+    clearInterval(restTimer);
+    restTimer = setInterval(tickRest, 1000);
+  }
+
+  function tickRest() {
+    if (!Session.resting) { clearInterval(restTimer); return; }
+    const remaining = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+    Session.restRemaining = remaining;
+    if (remaining <= 0) {
+      clearInterval(restTimer);
+      Session.resting = false;
+      if (Session.pendingNext !== -1) { Session.exIdx = Session.pendingNext; Session.pendingNext = -1; }
+      playRestEnd(); vibrateLong(); TimerUI.render();
+    } else {
+      TimerUI.updateRestDisplay(remaining);
+    }
   }
 
   function skipRest() {
@@ -319,7 +332,7 @@ const TimerUI = (() => {
       item.innerHTML =
         '<span class="drag-handle ex-drag-handle">⠿</span>' +
         '<span class="ex-num">' + (i+1) + '</span>' +
-        '<span class="ex-name-item">' + ex.name + '</span>' +
+        '<span class="ex-name-item">' + escHtml(ex.name) + '</span>' +
         '<span class="ex-prog">' + (isDone ? '✓' : (ex.setsCompleted + 1) + ' / ' + ex.sets) + '</span>' +
         '<button class="yt-btn" title="YouTube에서 검색">' +
         '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +

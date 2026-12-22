@@ -73,6 +73,13 @@ function lsSet(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
 }
 
+// ── HTML 이스케이프 ────────────────────────────────────
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
 // ── 설정 ──────────────────────────────────────────────
 const Settings = {
   get theme() { return lsGet('v2_theme', 'dark'); },
