@@ -50,7 +50,7 @@ const Planner = (() => {
       const setCount = r.exercises.reduce((s, e) => s + e.sets, 0);
       item.innerHTML =
         '<div class="routine-info">' +
-          '<div class="routine-name">' + r.name + '</div>' +
+          '<div class="routine-name">' + escHtml(r.name) + '</div>' +
           '<div class="routine-meta">' + exCount + '종목 · ' + setCount + '세트</div>' +
         '</div>' +
         '<div class="routine-actions">' +
@@ -82,7 +82,7 @@ const Planner = (() => {
       const item = document.createElement('div');
       item.className = 'tpl-pick-item';
       item.innerHTML =
-        '<div class="tpl-info"><div class="tpl-name">' + t.name + '</div><div class="tpl-desc">' + t.desc + '</div></div>' +
+        '<div class="tpl-info"><div class="tpl-name">' + escHtml(t.name) + '</div><div class="tpl-desc">' + escHtml(t.desc) + '</div></div>' +
         '<div class="tpl-actions">' +
           '<button class="tpl-edit-btn" title="편집"><svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61zm.176 4.823L9.75 4.81l-6.286 6.287a.253.253 0 0 0-.064.108l-.558 1.953 1.953-.558a.253.253 0 0 0 .108-.064zm1.238-3.763a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354z"/></svg></button>' +
           '<button class="tpl-del-btn">×</button>' +
@@ -143,7 +143,7 @@ const Planner = (() => {
       item.innerHTML =
         '<span class="drag-handle" title="드래그하여 순서 변경">⠿</span>' +
         '<span class="editor-ex-num">' + (i+1) + '</span>' +
-        '<input class="editor-ex-name" type="text" value="' + ex.name + '" placeholder="종목명">' +
+        '<input class="editor-ex-name" type="text" value="' + escHtml(ex.name) + '" placeholder="종목명">' +
         '<div class="sets-stepper">' +
           '<button class="sets-step-btn" data-dir="-1">▼</button>' +
           '<span class="sets-step-val">' + ex.sets + '</span>' +
