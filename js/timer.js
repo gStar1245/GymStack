@@ -610,13 +610,14 @@ const TimerUI = (() => {
   function _runBorderRing() {
     const card = document.getElementById('timerCard');
     if (!card || !Session.resting) {
-      if (card) card.style.removeProperty('--rest-angle');
+      if (card) card.style.removeProperty('--rest-elapsed');
       ringRaf = null;
       return;
     }
     const remMs = Math.max(0, ringAnimEndAt - Date.now());
     const ratio = Math.min(1, remMs / Math.max(1, ringAnimTotalMs));
-    card.style.setProperty('--rest-angle', (ratio * 360).toFixed(2) + 'deg');
+    const elapsedDeg = (1 - ratio) * 360;
+    card.style.setProperty('--rest-elapsed', elapsedDeg.toFixed(2) + 'deg');
     if (remMs > 0) {
       ringRaf = requestAnimationFrame(_runBorderRing);
     } else {
@@ -628,6 +629,8 @@ const TimerUI = (() => {
     if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
     ringAnimTotalMs = Math.max(1, Number(duration) || 60) * 1000;
     ringAnimEndAt = restEndAt || (Date.now() + ringAnimTotalMs);
+    const card = document.getElementById('timerCard');
+    if (card) card.style.setProperty('--rest-elapsed', '0deg');
     _runBorderRing();
   }
 
@@ -635,7 +638,7 @@ const TimerUI = (() => {
     if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
     const card = document.getElementById('timerCard');
     if (card) {
-      card.style.setProperty('--rest-angle', '0deg');
+      card.style.setProperty('--rest-elapsed', '360deg');
       card.classList.remove('rest-warn');
     }
   }

@@ -1131,7 +1131,7 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
 /* ══ 카드 실제 테두리에 밀착되는 conic-gradient 시계 카운트다운 ══ */
 .current-ex-card {
   position: relative;
-  --rest-angle: 0deg;
+  --rest-elapsed: 0deg;
 }
 .current-ex-card.resting-mode {
   border-color: transparent !important;
@@ -1143,7 +1143,7 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
   inset: -1.5px;
   border-radius: inherit;
   padding: 2.2px;
-  background: conic-gradient(from 0deg, #c8f135 0deg var(--rest-angle), rgba(200, 241, 53, 0.14) var(--rest-angle) 360deg);
+  background: conic-gradient(from 0deg, rgba(200, 241, 53, 0.14) 0deg var(--rest-elapsed), #c8f135 var(--rest-elapsed) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1151,10 +1151,10 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
   z-index: 3;
 }
 html.light .current-ex-card.resting-mode::before {
-  background: conic-gradient(from 0deg, #1a1e24 0deg var(--rest-angle), rgba(26, 30, 36, 0.12) var(--rest-angle) 360deg);
+  background: conic-gradient(from 0deg, rgba(26, 30, 36, 0.12) 0deg var(--rest-elapsed), #1a1e24 var(--rest-elapsed) 360deg);
 }
 .current-ex-card.resting-mode.rest-warn::before {
-  background: conic-gradient(from 0deg, #fb923c 0deg var(--rest-angle), rgba(251, 146, 60, 0.16) var(--rest-angle) 360deg);
+  background: conic-gradient(from 0deg, rgba(251, 146, 60, 0.16) 0deg var(--rest-elapsed), #fb923c var(--rest-elapsed) 360deg);
 }
 .current-ex-card.resting-mode.rest-warn {
   animation: restWarnPulse 0.9s ease-in-out infinite;
