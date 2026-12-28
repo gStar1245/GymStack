@@ -357,7 +357,7 @@ const TimerUI = (() => {
           hint.textContent = '다음: ' + ex.name + ' ' + (ex.setsCompleted + 1) + '세트';
         }
       }
-      prog.style.display = 'block';
+      prog.style.display = 'none';
       if (workRow) workRow.style.display = 'none';
       if (restRow) restRow.style.display = 'flex';
       const stepper = document.getElementById('stepperPanel');
@@ -603,32 +603,40 @@ const TimerUI = (() => {
     }
   }
 
-  function startProgressBar(duration) {
-    const bar = document.getElementById('progressBar');
-    if (bar) {
-      bar.style.transition = 'none'; bar.style.width = '100%';
-      setTimeout(() => { bar.style.transition = 'width ' + duration + 's linear'; bar.style.width = '0%'; }, 60);
+  let ringRaf = null;
+  let ringAnimEndAt = 0;
+  let ringAnimTotalMs = 60000;
+
+  function _runBorderRing() {
+    const card = document.getElementById('timerCard');
+    if (!card || !Session.resting) {
+      if (card) card.style.removeProperty('--rest-angle');
+      ringRaf = null;
+      return;
     }
-    const ring = document.getElementById('timerRingProgress');
-    if (ring) {
-      ring.style.transition = 'none';
-      ring.style.strokeDashoffset = '0';
-      ring.classList.remove('warn');
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        ring.style.transition = 'stroke-dashoffset ' + duration + 's linear, stroke 0.25s ease';
-        ring.style.strokeDashoffset = '100';
-      }));
+    const remMs = Math.max(0, ringAnimEndAt - Date.now());
+    const ratio = Math.min(1, remMs / Math.max(1, ringAnimTotalMs));
+    card.style.setProperty('--rest-angle', (ratio * 360).toFixed(2) + 'deg');
+    if (remMs > 0) {
+      ringRaf = requestAnimationFrame(_runBorderRing);
+    } else {
+      ringRaf = null;
     }
   }
 
+  function startProgressBar(duration) {
+    if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
+    ringAnimTotalMs = Math.max(1, Number(duration) || 60) * 1000;
+    ringAnimEndAt = restEndAt || (Date.now() + ringAnimTotalMs);
+    _runBorderRing();
+  }
+
   function stopProgressBar() {
-    const bar = document.getElementById('progressBar');
-    if (bar) { bar.style.transition = 'none'; bar.style.width = '100%'; }
-    const ring = document.getElementById('timerRingProgress');
-    if (ring) {
-      ring.style.transition = 'none';
-      ring.style.strokeDashoffset = '0';
-      ring.classList.remove('warn');
+    if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
+    const card = document.getElementById('timerCard');
+    if (card) {
+      card.style.setProperty('--rest-angle', '0deg');
+      card.classList.remove('rest-warn');
     }
   }
 
@@ -636,10 +644,7 @@ const TimerUI = (() => {
     const el = document.getElementById('timerDisplay');
     if (el) el.textContent = remaining + '초';
     const card = document.getElementById('timerCard');
-    const ring = document.getElementById('timerRingProgress');
-    const isWarn = remaining <= 5 && remaining > 0;
-    if (card) card.classList.toggle('rest-warn', isWarn);
-    if (ring) ring.classList.toggle('warn', isWarn);
+    if (card) card.classList.toggle('rest-warn', remaining <= 5 && remaining > 0);
   }
 
   function flashRestEnd() {
@@ -682,34 +687,17 @@ const TimerUI = (() => {
   }
 
   function restoreProgressBar(customTotal) {
-    const bar = document.getElementById('progressBar');
-    const ring = document.getElementById('timerRingProgress');
     if (!Session.resting) return;
-    const rem = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+    const remMs = Math.max(0, restEndAt - Date.now());
+    const rem = Math.max(0, Math.ceil(remMs / 1000));
     const total = Math.max(1, Number(customTotal) || Number(Settings.restDuration) || 60, rem);
     Session.restRemaining = rem;
-    const ratio = Math.min(1, rem / total);
-    if (bar) {
-      bar.style.transition = 'none';
-      bar.style.width = (ratio * 100) + '%';
-      if (rem > 0) {
-        setTimeout(() => {
-          bar.style.transition = 'width ' + rem + 's linear';
-          bar.style.width = '0%';
-        }, 60);
-      }
-    }
-    if (ring) {
-      ring.style.transition = 'none';
-      ring.style.strokeDashoffset = String((1 - ratio) * 100);
-      ring.classList.toggle('warn', rem <= 5 && rem > 0);
-      if (rem > 0) {
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          ring.style.transition = 'stroke-dashoffset ' + rem + 's linear, stroke 0.25s ease';
-          ring.style.strokeDashoffset = '100';
-        }));
-      }
-    }
+    if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
+    ringAnimTotalMs = total * 1000;
+    ringAnimEndAt = restEndAt;
+    const card = document.getElementById('timerCard');
+    if (card) card.classList.toggle('rest-warn', rem <= 5 && rem > 0);
+    _runBorderRing();
   }
 
   return { render, showDone, startProgressBar, stopProgressBar, updateRestDisplay, flashRestEnd, updateClock, updateWakeIndicator, restoreProgressBar, updateStepper };

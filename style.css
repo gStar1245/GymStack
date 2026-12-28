@@ -1128,54 +1128,33 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
 }
 .swap-chip:active { transform: scale(0.97); }
 
-/* ══ 시계 테두리 카운트다운 링 (Volt Lime 테마 동기화) ══ */
+/* ══ 카드 실제 테두리에 밀착되는 conic-gradient 시계 카운트다운 ══ */
 .current-ex-card {
   position: relative;
-  overflow: hidden;
-}
-.timer-ring-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-.current-ex-card.resting-mode .timer-ring-svg {
-  opacity: 1;
-}
-.timer-ring-track {
-  fill: none;
-  stroke: rgba(200, 241, 53, 0.14);
-  stroke-width: 2.2;
-  vector-effect: non-scaling-stroke;
-}
-.timer-ring-progress {
-  fill: none;
-  stroke: #c8f135;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-  vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 6px rgba(200, 241, 53, 0.45));
-}
-html.light .timer-ring-track {
-  stroke: rgba(26, 30, 36, 0.12);
-}
-html.light .timer-ring-progress {
-  stroke: #1a1e24;
-  filter: none;
-}
-.timer-ring-progress.warn {
-  stroke: #fb923c !important;
-  filter: drop-shadow(0 0 8px rgba(251, 146, 60, 0.65));
+  --rest-angle: 0deg;
 }
 .current-ex-card.resting-mode {
-  border-color: rgba(200, 241, 53, 0.35) !important;
-  box-shadow: 0 0 22px rgba(200, 241, 53, 0.08) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 24px rgba(200, 241, 53, 0.09) !important;
+}
+.current-ex-card.resting-mode::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 2.2px;
+  background: conic-gradient(from 0deg, #c8f135 0deg var(--rest-angle), rgba(200, 241, 53, 0.14) var(--rest-angle) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 3;
+}
+html.light .current-ex-card.resting-mode::before {
+  background: conic-gradient(from 0deg, #1a1e24 0deg var(--rest-angle), rgba(26, 30, 36, 0.12) var(--rest-angle) 360deg);
+}
+.current-ex-card.resting-mode.rest-warn::before {
+  background: conic-gradient(from 0deg, #fb923c 0deg var(--rest-angle), rgba(251, 146, 60, 0.16) var(--rest-angle) 360deg);
 }
 .current-ex-card.resting-mode.rest-warn {
   animation: restWarnPulse 0.9s ease-in-out infinite;
@@ -1190,12 +1169,12 @@ html.light .timer-state-badge.rest {
   color: #c8f135 !important;
 }
 @keyframes restWarnPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.25); }
-  50% { box-shadow: 0 0 26px 2px rgba(251, 146, 60, 0.38); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.22); }
+  50% { box-shadow: 0 0 26px 2px rgba(251, 146, 60, 0.36); }
 }
 @keyframes restEndFlash {
   0% { box-shadow: 0 0 0 0 rgba(200, 241, 53, 0.8); transform: scale(1.015); }
-  50% { box-shadow: 0 0 36px 4px rgba(200, 241, 53, 0.5); transform: scale(1); }
+  50% { box-shadow: 0 0 36px 4px rgba(200, 241, 53, 0.48); transform: scale(1); }
   100% { box-shadow: 0 0 0 0 rgba(200, 241, 53, 0); transform: scale(1); }
 }
 .current-ex-card.rest-end-flash {
