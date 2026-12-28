@@ -2,6 +2,7 @@
 const Timer = (() => {
   let restTimer = null;
   let restEndAt = 0;
+  let restTotalSec = 60;
   let elapsedTimer = null;
   let wakeLock = null;
 
@@ -187,11 +188,12 @@ const Timer = (() => {
 
   function startRest(isExerciseDone, nextIdx = -1) {
     Session.resting = true;
-    Session.restRemaining = Settings.restDuration;
-    restEndAt = Date.now() + Settings.restDuration * 1000;
+    restTotalSec = Math.max(5, Number(Settings.restDuration) || 60);
+    Session.restRemaining = restTotalSec;
+    restEndAt = Date.now() + restTotalSec * 1000;
     Session.pendingNext = nextIdx;
     TimerUI.render();
-    TimerUI.startProgressBar(Settings.restDuration);
+    TimerUI.startProgressBar(restTotalSec);
     clearInterval(restTimer);
     restTimer = setInterval(tickRest, 1000);
   }
@@ -223,10 +225,14 @@ const Timer = (() => {
     const now = Date.now();
     const currentRem = Math.max(0, Math.ceil((restEndAt - now) / 1000));
     const nextRem = Math.max(5, Math.min(300, currentRem + deltaSec));
+    restTotalSec = Math.max(restTotalSec, nextRem);
+    if (nextRem < restTotalSec && deltaSec < 0) {
+      restTotalSec = Math.max(nextRem, restTotalSec + deltaSec);
+    }
     restEndAt = now + nextRem * 1000;
     Session.restRemaining = nextRem;
     TimerUI.updateRestDisplay(nextRem);
-    TimerUI.restoreProgressBar();
+    TimerUI.restoreProgressBar(restTotalSec);
     if (window.showToast) showToast('휴식 ' + nextRem + '초');
   }
 
@@ -675,12 +681,12 @@ const TimerUI = (() => {
     }
   }
 
-  function restoreProgressBar() {
+  function restoreProgressBar(customTotal) {
     const bar = document.getElementById('progressBar');
     const ring = document.getElementById('timerRingProgress');
     if (!Session.resting) return;
-    const total = Math.max(1, Settings.restDuration);
     const rem = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+    const total = Math.max(1, Number(customTotal) || Number(Settings.restDuration) || 60, rem);
     Session.restRemaining = rem;
     const ratio = Math.min(1, rem / total);
     if (bar) {
