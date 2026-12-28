@@ -61,9 +61,10 @@ const Planner = (() => {
       item.querySelector('.routine-start-btn').onclick = () => startRoutine(r.id);
       item.querySelector('.routine-edit-btn').onclick = () => openRoutineEditor(r.id);
       item.querySelector('.routine-del-btn').onclick = () => {
-        if (confirm('"' + r.name + '" 루틴을 삭제할까요?')) {
+        showConfirm('"' + r.name + '" 루틴을 삭제할까요?', () => {
           Routines.delete(r.id); renderRoutineList();
-        }
+          showToast('루틴이 삭제되었습니다.');
+        }, '삭제');
       };
       list.appendChild(item);
     });
@@ -91,10 +92,11 @@ const Planner = (() => {
         openRoutineEditor(null, { name: t.name, desc: t.desc, exercises: t.exercises.map(e => ({ ...e })), tplId: t.id });
       };
       item.querySelector('.tpl-del-btn').onclick = () => {
-        if (confirm('"' + t.name + '" 템플릿을 삭제할까요?')) {
+        showConfirm('"' + t.name + '" 템플릿을 삭제할까요?', () => {
           Templates.delete(t.id);
           renderTemplateList();
-        }
+          showToast('템플릿이 삭제되었습니다.');
+        }, '삭제');
       };
       list.appendChild(item);
     });
@@ -199,9 +201,9 @@ const Planner = (() => {
 
   function saveEditRoutine() {
     const name = document.getElementById('editorRoutineName').value.trim();
-    if (!name) { alert('루틴 이름을 입력해주세요.'); return; }
+    if (!name) { showToast('루틴 이름을 입력해주세요.'); return; }
     const exs = editRoutine.exercises.filter(e => e.name.trim() !== '');
-    if (!exs.length) { alert('종목을 1개 이상 입력해주세요.'); return; }
+    if (!exs.length) { showToast('종목을 1개 이상 입력해주세요.'); return; }
     editRoutine.name = name;
     editRoutine.exercises = exs;
     editRoutine.updatedAt = new Date().toISOString().slice(0,10);
@@ -214,7 +216,7 @@ const Planner = (() => {
       return;
     }
     const saved = Routines.save(editRoutine);
-    if (saved === false) { alert('루틴은 최대 ' + MAX_ROUTINES + '개까지 저장할 수 있습니다.\n기존 루틴을 삭제한 후 다시 시도해주세요.'); return; }
+    if (saved === false) { showToast('루틴은 최대 ' + MAX_ROUTINES + '개까지 저장할 수 있어요.'); return; }
     closeSheet('routineEditorSheet');
     renderRoutineList();
   }
@@ -224,27 +226,6 @@ const Planner = (() => {
     renderEditorExList();
     const inputs = document.querySelectorAll('.editor-ex-name');
     if (inputs.length) inputs[inputs.length-1].focus();
-  }
-
-  // ── JSON 플래너 불러오기 ────────────────────────────
-  function loadPlannerJSON() {
-    const raw = document.getElementById('plannerInput').value.trim();
-    const msg = document.getElementById('plannerMsg');
-    msg.textContent = ''; msg.className = 'planner-msg';
-    if (!raw) { msg.textContent = 'JSON을 붙여넣어 주세요.'; msg.className = 'planner-msg err'; return; }
-    let parsed;
-    try { parsed = JSON.parse(raw); } catch { msg.textContent = '올바른 JSON 형식이 아닙니다.'; msg.className = 'planner-msg err'; return; }
-    if (!Array.isArray(parsed.exercises) || !parsed.exercises.length) {
-      msg.textContent = 'exercises 항목이 없거나 비어 있습니다.'; msg.className = 'planner-msg err'; return;
-    }
-    const exs = parsed.exercises
-      .map(e => ({ name: (e.name || '').trim(), sets: parseInt(e.sets) || 3 }))
-      .filter(e => e.name !== '');
-    if (!exs.length) { msg.textContent = '유효한 종목명이 없습니다.'; msg.className = 'planner-msg err'; return; }
-    openRoutineEditor(null, { name: parsed.label || '플래너', exercises: exs });
-    document.getElementById('plannerInput').value = '';
-    msg.textContent = '✓ ' + exs.length + '개 종목 불러오기 완료. 에디터에서 확인 후 저장하세요.';
-    msg.className = 'planner-msg ok';
   }
 
   // ── 바텀시트 헬퍼 ──────────────────────────────────
@@ -262,7 +243,7 @@ const Planner = (() => {
   function applyToSession() {
     const name = document.getElementById('editorRoutineName').value.trim() || Session.routineName;
     const exs = editRoutine.exercises.filter(e => e.name.trim() !== '');
-    if (!exs.length) { alert('종목을 1개 이상 입력해주세요.'); return; }
+    if (!exs.length) { showToast('종목을 1개 이상 입력해주세요.'); return; }
     Timer.startSession(exs, name);
     closeSheet('routineEditorSheet');
   }
@@ -270,7 +251,6 @@ const Planner = (() => {
   return {
     renderRoutineList, renderTemplateList,
     openRoutineEditor, saveEditRoutine, addEditorEx, applyToSession,
-    loadPlannerJSON,
     openSheet, closeSheet,
   };
 })();

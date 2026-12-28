@@ -24,13 +24,16 @@ const Timer = (() => {
   // ── 오디오 ────────────────────────────────────────
   let audioCtx = null;
   function getAudioCtx() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
     return audioCtx;
   }
   function playTones(tones) {
     if (!Settings.soundEnabled) return;
     try {
       const ctx = getAudioCtx();
+      if (!ctx) return;
       if (ctx.state === 'suspended') ctx.resume();
       tones.forEach(([freq, start, dur]) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
@@ -46,7 +49,7 @@ const Timer = (() => {
   function playSetComplete() { playTones([[440,0,0.08],[660,0.12,0.08]]); }
   function playExComplete()  { playTones([[330,0,0.08],[440,0.1,0.08],[550,0.2,0.08],[660,0.3,0.15]]); }
   function playRestEnd()     { playTones([[880,0,0.06],[660,0.1,0.1]]); }
-  function vibrateLong()     { if (navigator.vibrate) navigator.vibrate(500); }
+  function vibrateLong()     { if (navigator.vibrate) navigator.vibrate([220, 100, 220]); }
 
   // ── 응원 메시지 ────────────────────────────────────
   const CHEER_FIRST = ['탭해서 시작!','준비되면 탭!','자, 가보자!','시작해볼까요?','오늘도 화이팅!'];
@@ -64,6 +67,13 @@ const Timer = (() => {
 
   // ── 루틴 선택 화면 ────────────────────────────────
   function showSelectView() {
+    clearInterval(restTimer);
+    clearInterval(elapsedTimer);
+    restTimer = null;
+    elapsedTimer = null;
+    Session.resting = false;
+    Session.pendingNext = -1;
+    TimerUI.stopProgressBar();
     document.getElementById('selectView').style.display = 'block';
     document.getElementById('mainView').style.display = 'none';
     document.getElementById('doneView').style.display = 'none';
@@ -156,6 +166,8 @@ const Timer = (() => {
 
   function completeSet() {
     const ex = Session.exercises[Session.exIdx];
+    if (!Array.isArray(ex.setLogs)) ex.setLogs = [];
+    ex.setLogs.push({ weight: Number(ex.weight) || 0, reps: Number(ex.reps) || 0 });
     ex.setsCompleted++;
     if (ex.setsCompleted < ex.sets) {
       playSetComplete(); vibrateLong(); startRest(false);
@@ -165,7 +177,8 @@ const Timer = (() => {
         TimerUI.render();
         setTimeout(() => { TimerUI.showDone(); saveRecord(); }, 400);
       } else {
-        const next = Session.exercises.findIndex((e, i) => i > Session.exIdx && e.setsCompleted < e.sets);
+        let next = Session.exercises.findIndex((e, i) => i > Session.exIdx && e.setsCompleted < e.sets);
+        if (next === -1) next = Session.exercises.findIndex(e => e.setsCompleted < e.sets);
         if (next !== -1) startRest(true, next);
         else { TimerUI.render(); setTimeout(() => { TimerUI.showDone(); saveRecord(); }, 400); }
       }
@@ -205,6 +218,60 @@ const Timer = (() => {
     TimerUI.render();
   }
 
+  function adjustRest(deltaSec) {
+    if (!Session.resting) return;
+    const now = Date.now();
+    const currentRem = Math.max(0, Math.ceil((restEndAt - now) / 1000));
+    const nextRem = Math.max(5, Math.min(300, currentRem + deltaSec));
+    restEndAt = now + nextRem * 1000;
+    Session.restRemaining = nextRem;
+    TimerUI.updateRestDisplay(nextRem);
+    TimerUI.restoreProgressBar();
+    if (window.showToast) showToast('휴식 ' + nextRem + '초');
+  }
+
+  function undoLastSet() {
+    if (Session.resting) return;
+    const ex = Session.exercises[Session.exIdx];
+    if (ex && ex.setsCompleted > 0) {
+      ex.setsCompleted--;
+      if (Array.isArray(ex.setLogs) && ex.setLogs.length) ex.setLogs.pop();
+      TimerUI.render();
+      if (window.showToast) showToast(ex.name + ' · ' + (ex.setsCompleted + 1) + '세트로 되돌렸어요');
+      return;
+    }
+    if (Session.exIdx > 0) {
+      const prev = Session.exercises[Session.exIdx - 1];
+      if (prev && prev.setsCompleted > 0) {
+        prev.setsCompleted--;
+        if (Array.isArray(prev.setLogs) && prev.setLogs.length) prev.setLogs.pop();
+        Session.exIdx--;
+        TimerUI.render();
+        if (window.showToast) showToast(prev.name + ' · ' + (prev.setsCompleted + 1) + '세트로 되돌렸어요');
+        return;
+      }
+    }
+    if (window.showToast) showToast('취소할 완료 세트가 없어요');
+  }
+
+  function adjustWeight(delta) {
+    if (Session.resting) return;
+    const ex = Session.exercises[Session.exIdx];
+    if (!ex) return;
+    const next = Math.max(0, Math.round(((Number(ex.weight) || 0) + delta) * 10) / 10);
+    ex.weight = next;
+    TimerUI.updateStepper(ex);
+  }
+
+  function adjustReps(delta) {
+    if (Session.resting) return;
+    const ex = Session.exercises[Session.exIdx];
+    if (!ex) return;
+    const next = Math.max(1, Math.min(200, (Number(ex.reps) || 1) + delta));
+    ex.reps = next;
+    TimerUI.updateStepper(ex);
+  }
+
   function saveRecord() {
     const record = Session.buildRecord();
     Session._lastRecord = record; // 복사 버튼용 캐시
@@ -219,7 +286,7 @@ const Timer = (() => {
   }
 
   // ── 공개 API ──────────────────────────────────────
-  return { startSession, showSelectView, handleCardTap, skipRest, getCheer, requestWakeLock };
+  return { startSession, showSelectView, handleCardTap, skipRest, adjustRest, undoLastSet, adjustWeight, adjustReps, getCheer, requestWakeLock };
 })();
 
 // ── 타이머 UI ─────────────────────────────────────────
@@ -231,9 +298,10 @@ const TimerUI = (() => {
     const ex = s.exercises[s.exIdx];
     if (!ex) return;
 
-    // 종목명
-    const displayEx = (s.resting && s.pendingNext !== -1) ? s.exercises[s.pendingNext] : ex;
-    document.getElementById('exName').textContent = displayEx.name;
+    // 종목명 (휴식 중에는 현재/방금 끝낸 종목 유지 → 아래 힌트에서 다음 운동 안내)
+    document.getElementById('exName').textContent = s.resting && s.pendingNext !== -1
+      ? ex.name + ' 완료'
+      : ex.name;
 
     // 경과 시간
     const elapsed = Math.round((Date.now() - s.startTime) / 60000);
@@ -260,29 +328,116 @@ const TimerUI = (() => {
 
   function renderTimerCard(ex) {
     const card = document.getElementById('timerCard');
+    const badge = document.getElementById('timerStateBadge');
     const label = document.getElementById('timerLabel');
+    const hint = document.getElementById('timerNextHint');
     const display = document.getElementById('timerDisplay');
     const prog = document.getElementById('progressWrap');
+    const workRow = document.getElementById('timerCtrlRow');
+    const restRow = document.getElementById('restCtrlRow');
+    const undoBtn = document.getElementById('undoSetBtn');
     const s = Session;
 
     if (s.resting) {
-      card.className = 'current-ex-card';
-      label.textContent = s.pendingNext !== -1 ? '휴식 중 · 탭하면 스킵' : '탭하면 스킵';
+      card.className = 'current-ex-card resting-mode';
+      if (badge) { badge.className = 'timer-state-badge rest'; badge.textContent = '😮‍💨 휴식 타이머'; }
       display.textContent = s.restRemaining + '초';
       display.className = 'timer-display resting';
+      label.textContent = '카드 탭 또는 아래 버튼으로 스킵';
+      if (hint) {
+        if (s.pendingNext !== -1 && s.exercises[s.pendingNext]) {
+          hint.textContent = '다음 운동: ' + s.exercises[s.pendingNext].name + ' 1세트';
+        } else {
+          hint.textContent = '다음: ' + ex.name + ' ' + (ex.setsCompleted + 1) + '세트';
+        }
+      }
       prog.style.display = 'block';
+      if (workRow) workRow.style.display = 'none';
+      if (restRow) restRow.style.display = 'flex';
+      const stepper = document.getElementById('stepperPanel');
+      if (stepper) stepper.style.display = 'none';
+      const quickRow = document.getElementById('quickExRow');
+      if (quickRow) quickRow.style.display = 'none';
     } else if (ex.setsCompleted >= ex.sets) {
       card.className = 'current-ex-card completed-card';
-      label.textContent = '종목 완료';
-      display.textContent = '다음 종목으로 →';
+      if (badge) { badge.className = 'timer-state-badge done'; badge.textContent = '✓ 종목 완료'; }
+      display.textContent = '완료';
       display.className = 'timer-display completed';
+      label.textContent = '아래 목록에서 다음 종목을 선택하세요';
+      if (hint) hint.textContent = '';
       prog.style.display = 'none';
+      if (workRow) workRow.style.display = 'none';
+      if (restRow) restRow.style.display = 'none';
+      const stepper = document.getElementById('stepperPanel');
+      if (stepper) stepper.style.display = 'none';
+      const quickRow = document.getElementById('quickExRow');
+      if (quickRow) quickRow.style.display = 'flex';
     } else {
       card.className = 'current-ex-card';
-      label.textContent = Timer.getCheer(ex.setsCompleted === 0);
-      display.textContent = (ex.setsCompleted + 1) + ' / ' + ex.sets;
+      if (badge) { badge.className = 'timer-state-badge work'; badge.textContent = '🔥 세트 진행 중'; }
+      display.textContent = (ex.setsCompleted + 1) + '세트';
       display.className = 'timer-display';
+      label.textContent = '총 ' + ex.sets + '세트 중 ' + (ex.setsCompleted + 1) + '번째 · ' + Timer.getCheer(ex.setsCompleted === 0);
+      if (hint) hint.textContent = '무게·횟수 맞추고 [세트 완료]를 누르세요';
       prog.style.display = 'none';
+      if (workRow) workRow.style.display = 'flex';
+      if (restRow) restRow.style.display = 'none';
+      const stepper = document.getElementById('stepperPanel');
+      if (stepper) stepper.style.display = 'block';
+      const quickRow = document.getElementById('quickExRow');
+      if (quickRow) quickRow.style.display = 'flex';
+      updateStepper(ex);
+      if (undoBtn) {
+        const canUndo = ex.setsCompleted > 0 || (s.exIdx > 0 && s.exercises[s.exIdx - 1].setsCompleted > 0);
+        undoBtn.disabled = !canUndo;
+      }
+    }
+  }
+
+  function updateStepper(ex) {
+    const wEl = document.getElementById('stepWeightVal');
+    const rEl = document.getElementById('stepRepsVal');
+    const vEl = document.getElementById('stepperVolRow');
+    const prEl = document.getElementById('prevPrBar');
+    const wmBtn = document.getElementById('weightMinusBtn');
+    const wpBtn = document.getElementById('weightPlusBtn');
+    const step = (typeof Settings !== 'undefined' && Settings.weightStep) ? Settings.weightStep : 2.5;
+    if (wmBtn) wmBtn.textContent = '−' + step;
+    if (wpBtn) wpBtn.textContent = '+' + step;
+    const w = Number(ex.weight) || 0;
+    const r = Number(ex.reps) || 0;
+    const isPlank = String(ex.name || '').includes('플랭크');
+    if (wEl) wEl.innerHTML = (w % 1 === 0 ? w : w.toFixed(1)) + '<span>kg</span>';
+    if (rEl) rEl.innerHTML = r + '<span>' + (isPlank ? '초' : '회') + '</span>';
+    if (prEl) {
+      const stats = (typeof History !== 'undefined' && History.getExerciseStats) ? History.getExerciseStats(ex.name) : null;
+      if (stats) {
+        const unit = isPlank ? '초' : '회';
+        const isPrHit = !isPlank && stats.prWeight > 0 && (w > stats.prWeight || (w === stats.prWeight && r > stats.prReps));
+        const lastTxt = stats.lastWeight > 0 ? stats.lastWeight + 'kg × ' + stats.lastReps + unit : stats.lastReps + unit;
+        const prTxt = stats.prWeight > 0 ? stats.prWeight + 'kg' : stats.prReps + unit;
+        prEl.style.display = 'flex';
+        prEl.className = 'prev-pr-bar' + (isPrHit ? ' pr-hit' : '');
+        prEl.innerHTML =
+          '<span>직전 <strong>' + lastTxt + '</strong></span>' +
+          '<span class="pr-badge">' + (isPrHit ? '🏆 PR 갱신!' : 'PR ' + prTxt) + '</span>';
+      } else {
+        prEl.style.display = 'flex';
+        prEl.className = 'prev-pr-bar';
+        prEl.innerHTML = '<span>첫 기록 종목 · 완료 시 직전/PR이 자동 저장돼요</span>';
+      }
+    }
+    if (vEl) {
+      const logs = Array.isArray(ex.setLogs) ? ex.setLogs : [];
+      const doneVol = logs.reduce((sum, l) => sum + ((Number(l.weight) || 0) * (Number(l.reps) || 0)), 0);
+      const curVol = w * r;
+      if (w > 0) {
+        vEl.textContent = '이번 세트 ' + curVol.toLocaleString() + 'kg · 누적 볼륨 ' + doneVol.toLocaleString() + 'kg';
+      } else {
+        vEl.textContent = logs.length
+          ? '완료 기록: ' + logs.map(l => l.reps + (isPlank ? '초' : '회')).join(' · ')
+          : '맨몸 운동 · 완료하면 자동 기록됩니다';
+      }
     }
   }
 
@@ -302,18 +457,27 @@ const TimerUI = (() => {
     if (target) target.classList.add('drag-over');
   }, { passive: false });
 
+  function remapIndex(idx, src, dst) {
+    if (idx < 0) return idx;
+    if (idx === src) return dst;
+    if (src < idx && idx <= dst) return idx - 1;
+    if (dst <= idx && idx < src) return idx + 1;
+    return idx;
+  }
+
   document.addEventListener('touchend', () => {
     if (exTouchSrcIdx === null) return;
     const list = document.getElementById('exList');
     if (!list) return;
     list.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
     const overEl = list.querySelector('.drag-over');
-    if (overEl) {
+    if (overEl && !Session.resting) {
       const dstIdx = parseInt(overEl.dataset.idx);
       if (dstIdx !== exTouchSrcIdx) {
         const moved = Session.exercises.splice(exTouchSrcIdx, 1)[0];
         Session.exercises.splice(dstIdx, 0, moved);
-        if (Session.exIdx === exTouchSrcIdx) Session.exIdx = dstIdx;
+        Session.exIdx = remapIndex(Session.exIdx, exTouchSrcIdx, dstIdx);
+        Session.pendingNext = remapIndex(Session.pendingNext, exTouchSrcIdx, dstIdx);
       }
     }
     exTouchSrcIdx = null;
@@ -323,36 +487,50 @@ const TimerUI = (() => {
   function renderExList() {
     const list = document.getElementById('exList');
     list.innerHTML = '';
+    const isResting = Session.resting;
     Session.exercises.forEach((ex, i) => {
       const isDone = ex.setsCompleted >= ex.sets;
       const item = document.createElement('div');
-      item.className = 'ex-item' + (i === Session.exIdx ? ' current' : '') + (isDone ? ' completed' : '');
-      item.draggable = true;
+      item.className = 'ex-item' + (i === Session.exIdx ? ' current' : '') + (isDone ? ' completed' : '') + (isResting ? ' locked' : '');
+      item.draggable = !isResting;
       item.dataset.idx = String(i);
       item.innerHTML =
         '<span class="drag-handle ex-drag-handle">⠿</span>' +
         '<span class="ex-num">' + (i+1) + '</span>' +
         '<span class="ex-name-item">' + escHtml(ex.name) + '</span>' +
         '<span class="ex-prog">' + (isDone ? '✓' : (ex.setsCompleted + 1) + ' / ' + ex.sets) + '</span>' +
-        '<button class="yt-btn" title="YouTube에서 검색">' +
+        '<button type="button" class="yt-btn" title="종목 자세 YouTube 검색" aria-label="YouTube 검색">' +
         '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0000"/>' +
         '<polygon points="10,8.5 16,12 10,15.5" fill="#fff"/>' +
         '</svg></button>';
 
-      item.querySelector('.yt-btn').addEventListener('click', e => {
-        e.stopPropagation();
-        window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.name), '_blank');
+      const ytBtn = item.querySelector('.yt-btn');
+      ['mousedown', 'touchstart'].forEach(ev => {
+        ytBtn.addEventListener(ev, e => e.stopPropagation(), { passive: true });
       });
-      item.onclick = () => { Session.exIdx = i; render(); };
+      ytBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.openYoutubeSheet) window.openYoutubeSheet(ex.name);
+        else showToast('검색어: ' + ex.name + ' 자세');
+      });
+      item.onclick = () => {
+        if (Session.resting) {
+          if (window.showToast) showToast('휴식 타이머 중이에요 · 위 카드를 탭하면 스킵돼요');
+          return;
+        }
+        Session.exIdx = i;
+        render();
+      };
 
       const handle = item.querySelector('.ex-drag-handle');
       // 핸들 mousedown → 플래그 ON, 그 외 mousedown → 플래그 OFF
-      handle.addEventListener('mousedown', () => { exDragFromHandle = true; });
+      handle.addEventListener('mousedown', () => { if (!Session.resting) exDragFromHandle = true; });
       item.addEventListener('mousedown', e => { if (!e.target.closest('.ex-drag-handle')) exDragFromHandle = false; });
 
       item.addEventListener('dragstart', e => {
-        if (!exDragFromHandle) { e.preventDefault(); return; }
+        if (Session.resting || !exDragFromHandle) { e.preventDefault(); return; }
         exDragFromHandle = false;
         exDragSrcIdx = i; e.dataTransfer.effectAllowed = 'move';
         requestAnimationFrame(() => item.classList.add('dragging'));
@@ -363,21 +541,24 @@ const TimerUI = (() => {
         list.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
       });
       item.addEventListener('dragover', e => {
+        if (Session.resting) return;
         e.preventDefault();
         list.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
         item.classList.add('drag-over');
       });
       item.addEventListener('drop', e => {
         e.preventDefault();
-        if (exDragSrcIdx === null || exDragSrcIdx === i) return;
+        if (Session.resting || exDragSrcIdx === null || exDragSrcIdx === i) return;
         const moved = Session.exercises.splice(exDragSrcIdx, 1)[0];
         Session.exercises.splice(i, 0, moved);
-        if (Session.exIdx === exDragSrcIdx) Session.exIdx = i;
+        Session.exIdx = remapIndex(Session.exIdx, exDragSrcIdx, i);
+        Session.pendingNext = remapIndex(Session.pendingNext, exDragSrcIdx, i);
         exDragSrcIdx = null; render();
       });
 
       // 모바일: 핸들 touchstart → 터치 드래그 활성
       handle.addEventListener('touchstart', e => {
+        if (Session.resting) return;
         exTouchSrcIdx = i; item.classList.add('dragging'); e.preventDefault();
       }, { passive: false });
 
@@ -391,12 +572,29 @@ const TimerUI = (() => {
     const s = Session;
     const elapsed = Math.round((Date.now() - s.startTime) / 60000);
     const totalSets = s.exercises.reduce((sum, e) => sum + e.sets, 0);
+    const totalVol = s.exercises.reduce((sum, e) => {
+      const logs = Array.isArray(e.setLogs) ? e.setLogs : [];
+      return sum + logs.reduce((ls, l) => ls + ((Number(l.weight) || 0) * (Number(l.reps) || 0)), 0);
+    }, 0);
     document.getElementById('doneSub').textContent =
-      s.exercises.length + '종목 ' + totalSets + '세트 · ' + elapsed + '분';
-    // 스트릭 업데이트
+      s.exercises.length + '종목 ' + totalSets + '세트 · ' + elapsed + '분' + (totalVol > 0 ? ' · 총 ' + totalVol.toLocaleString() + 'kg' : '');
     const streak = History.getStreak();
     const streakEl = document.getElementById('doneStreak');
     if (streakEl) streakEl.textContent = streak > 0 ? '🔥 ' + streak + '일 연속 운동!' : '';
+    const sumList = document.getElementById('doneSummaryList');
+    if (sumList) {
+      sumList.innerHTML = '';
+      s.exercises.forEach(ex => {
+        const logs = Array.isArray(ex.setLogs) ? ex.setLogs : [];
+        const vol = logs.reduce((ls, l) => ls + ((Number(l.weight) || 0) * (Number(l.reps) || 0)), 0);
+        const row = document.createElement('div');
+        row.className = 'done-summary-row';
+        row.innerHTML =
+          '<span class="done-sum-name">' + escHtml(ex.name) + '</span>' +
+          '<span class="done-sum-val">' + (logs.length ? logs.map(l => l.weight > 0 ? l.weight + '×' + l.reps : l.reps).join(' / ') : ex.setsCompleted + '/' + ex.sets + '세트') + (vol > 0 ? ' · ' + vol.toLocaleString() + 'kg' : '') + '</span>';
+        sumList.appendChild(row);
+      });
+    }
   }
 
   function startProgressBar(duration) {
@@ -418,29 +616,49 @@ const TimerUI = (() => {
 
   function updateClock() {
     const nowEl = document.getElementById('wakeNow');
-    if (!nowEl) return;
-    const now = new Date();
-    const pad = n => String(n).padStart(2,'0');
-    const days = ['일','월','화','수','목','금','토'];
-    nowEl.textContent = pad(now.getMonth()+1)+'/'+pad(now.getDate())+'('+days[now.getDay()]+') '+pad(now.getHours())+':'+pad(now.getMinutes());
+    if (nowEl) {
+      const now = new Date();
+      const pad = n => String(n).padStart(2,'0');
+      const days = ['일','월','화','수','목','금','토'];
+      nowEl.textContent = pad(now.getMonth()+1)+'/'+pad(now.getDate())+'('+days[now.getDay()]+') '+pad(now.getHours())+':'+pad(now.getMinutes());
+    }
+    const elapsedEl = document.getElementById('exCounterElapsed');
+    if (elapsedEl && Session.startTime && Session.exercises.length && !Session.isAllDone()) {
+      const elapsed = Math.round((Date.now() - Session.startTime) / 60000);
+      elapsedEl.textContent = '경과 ' + elapsed + '분';
+    }
   }
 
   function updateWakeIndicator(active) {
-    document.getElementById('wakeDot').className = 'wake-dot' + (active ? ' active' : '');
-    document.getElementById('wakeLabel').textContent = active ? '화면 유지 중' : '화면 유지 비활성';
+    const dot = document.getElementById('wakeDot');
+    const label = document.getElementById('wakeLabel');
+    if (!dot || !label) return;
+    if (active) {
+      dot.style.display = '';
+      label.style.display = '';
+      dot.className = 'wake-dot active';
+      label.textContent = '화면 유지 중';
+    } else {
+      dot.style.display = 'none';
+      label.style.display = 'none';
+    }
   }
 
   function restoreProgressBar() {
     const bar = document.getElementById('progressBar');
     if (!bar || !Session.resting) return;
-    const ratio = Session.restRemaining / Settings.restDuration;
+    const total = Math.max(1, Settings.restDuration);
+    const rem = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
+    Session.restRemaining = rem;
+    const ratio = Math.min(1, rem / total);
     bar.style.transition = 'none';
     bar.style.width = (ratio * 100) + '%';
+    if (rem <= 0) return;
     setTimeout(() => {
-      bar.style.transition = 'width ' + Session.restRemaining + 's linear';
+      bar.style.transition = 'width ' + rem + 's linear';
       bar.style.width = '0%';
     }, 60);
   }
 
-  return { render, showDone, startProgressBar, stopProgressBar, updateRestDisplay, updateClock, updateWakeIndicator, restoreProgressBar };
+  return { render, showDone, startProgressBar, stopProgressBar, updateRestDisplay, updateClock, updateWakeIndicator, restoreProgressBar, updateStepper };
 })();

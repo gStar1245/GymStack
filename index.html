@@ -1,21 +1,18 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-wide>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>GymStack</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 56,18 56,46 32,60 8,46 8,18' fill='none' stroke='%235ec4aa' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M36 18 L25 34 H33 L29 46 L41 30 H33 L37 18Z' fill='%235ec4aa'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d0f12'/%3E%3Ccircle cx='32' cy='34' r='22' fill='none' stroke='%23c8f135' stroke-width='4'/%3E%3Crect x='27' y='6' width='10' height='5' rx='2.5' fill='%23c8f135'/%3E%3Cg transform='rotate(-40 32 34)'%3E%3Crect x='23' y='31' width='18' height='6' rx='3' fill='%23ffffff'/%3E%3Crect x='17' y='24' width='6.5' height='20' rx='3' fill='%23e5e9ef'/%3E%3Crect x='40.5' y='24' width='6.5' height='20' rx='3' fill='%23e5e9ef'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
   <div class="header-row">
     <div class="app-brand">
-      <svg class="app-brand-icon" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
-        <polygon points="18,2 31,9.5 31,26.5 18,34 5,26.5 5,9.5" fill="none" stroke="#5ec4aa" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M20 10 L14 19 H18.5 L16 26 L23 17 H18.5 L21 10Z" fill="#5ec4aa"/>
-      </svg>
-      <span class="app-brand-name"><span style="color:#5ec4aa">G</span>ym<span style="color:#5ec4aa">S</span>tack</span>
+      <img class="app-brand-icon" src="app-icon.png" alt="GymStack" style="width:28px;height:28px;border-radius:8px;object-fit:cover;">
+      <span class="app-brand-name"><span style="color:#c8f135">G</span>ym<span style="color:#c8f135">S</span>tack</span>
     </div>
     <div class="tabs">
       <button class="tab active" onclick="App.switchTab('timer')">타이머</button>
@@ -28,13 +25,27 @@
   <!-- ══ 타이머 탭 ══════════════════════════════════ -->
   <div id="timerTab">
     <div class="wake-indicator">
-      <div class="wake-dot" id="wakeDot"></div>
-      <span id="wakeLabel">화면 유지 비활성</span>
+      <div class="wake-dot" id="wakeDot" style="display:none;"></div>
+      <span id="wakeLabel" style="display:none;"></span>
       <span class="wake-now" id="wakeNow"></span>
     </div>
 
     <!-- 루틴 선택 화면 -->
     <div id="selectView">
+      <div class="onboard-banner" id="onboardBanner" style="display:none;">
+        <div class="onboard-top">
+          <span class="onboard-title">GymStack 한눈에 보기</span>
+          <button type="button" class="onboard-close" id="onboardCloseBtn" aria-label="닫기">×</button>
+        </div>
+        <div class="onboard-steps">
+          <span>① 루틴 시작</span>
+          <span class="onboard-arrow">→</span>
+          <span>② 무게·횟수 딸깍</span>
+          <span class="onboard-arrow">→</span>
+          <span>③ 자동 휴식 알람</span>
+        </div>
+        <div class="onboard-sub">플래너 탭의 <strong>피클 버튼</strong>으로 내 장비에 맞는 루틴을 바로 받아 보세요.</div>
+      </div>
       <div class="section-label" style="margin-bottom:10px;">내 운동</div>
       <div class="routine-scroll-wrap">
         <div id="selectRoutineList"></div>
@@ -45,23 +56,61 @@
     </div>
 
     <div id="mainView" style="display:none;">
-      <div class="section-label">현재 운동</div>
       <div class="current-ex-card" id="timerCard">
+        <div class="timer-state-row">
+          <span class="timer-state-badge work" id="timerStateBadge">세트 진행 중</span>
+          <span class="ex-counter-elapsed" id="exCounterElapsed">경과 0분</span>
+        </div>
         <div class="current-ex-top">
           <div class="ex-name" id="exName"></div>
-          <div class="ex-counter">
-            <span class="ex-counter-elapsed" id="exCounterElapsed"></span>
-          </div>
         </div>
         <div class="timer-main">
-          <div class="timer-label" id="timerLabel"></div>
           <div class="timer-display" id="timerDisplay"></div>
+          <div class="timer-label" id="timerLabel"></div>
+          <div class="timer-next-hint" id="timerNextHint"></div>
           <div class="rest-progress" id="progressWrap" style="display:none;">
             <div class="rest-progress-bar" id="progressBar" style="width:100%;"></div>
           </div>
         </div>
       </div>
       <div class="sets-row" id="setsRow"></div>
+
+      <!-- 세트별 딸깍 무게/횟수 체크 -->
+      <div class="stepper-panel" id="stepperPanel">
+        <div class="prev-pr-bar" id="prevPrBar" style="display:none;"></div>
+        <div class="stepper-group">
+          <div class="stepper-label">무게 (kg)</div>
+          <div class="stepper-controls">
+            <button type="button" class="step-btn" id="weightMinusBtn" aria-label="무게 감소">−2.5</button>
+            <div class="step-val" id="stepWeightVal">0<span>kg</span></div>
+            <button type="button" class="step-btn" id="weightPlusBtn" aria-label="무게 증가">+2.5</button>
+          </div>
+        </div>
+        <div class="stepper-group">
+          <div class="stepper-label">횟수 (회)</div>
+          <div class="stepper-controls">
+            <button type="button" class="step-btn" id="repsMinusBtn" aria-label="횟수 감소">−1</button>
+            <div class="step-val" id="stepRepsVal">12<span>회</span></div>
+            <button type="button" class="step-btn" id="repsPlusBtn" aria-label="횟수 증가">+1</button>
+          </div>
+        </div>
+        <div class="stepper-volume-row" id="stepperVolRow"></div>
+      </div>
+
+      <div class="quick-ex-row" id="quickExRow">
+        <button type="button" class="quick-ex-btn" id="addSetQuickBtn">+1세트 추가</button>
+        <button type="button" class="quick-ex-btn" id="swapExQuickBtn">⇄ 종목 즉시 교체</button>
+      </div>
+
+      <div class="timer-ctrl-row" id="timerCtrlRow">
+        <button type="button" class="timer-ctrl-btn ghost" id="undoSetBtn">↩ 취소</button>
+        <button type="button" class="timer-ctrl-btn primary" id="completeSetBtn">✓ 세트 완료</button>
+      </div>
+      <div class="timer-ctrl-row" id="restCtrlRow" style="display:none;">
+        <button type="button" class="timer-ctrl-btn ghost" id="restMinusBtn">-10초</button>
+        <button type="button" class="timer-ctrl-btn ghost" id="restPlusBtn">+10초</button>
+        <button type="button" class="timer-ctrl-btn primary" id="restSkipBtn">⏭ 휴식 스킵</button>
+      </div>
 
       <div class="list-title-row">
         <div class="section-label">종목 목록</div>
@@ -78,8 +127,9 @@
       <div class="done-big">운동 완료 🎉</div>
       <div class="done-sub" id="doneSub"></div>
       <div class="done-streak" id="doneStreak"></div>
-      <button class="done-copy-btn" id="doneCopyBtn">📋 기록 복사 (Notion용)</button>
-      <button class="reset-btn" id="resetBtn">다시 시작</button>
+      <div class="done-summary-list" id="doneSummaryList"></div>
+      <button class="done-copy-btn" id="doneCopyBtn">📋 기록 텍스트 보기 (복사·Notion용)</button>
+      <button class="reset-btn" id="resetBtn">루틴 선택으로</button>
     </div>
   </div>
 
@@ -90,24 +140,21 @@
       <div class="section-label">내 루틴</div>
       <div id="routineList"></div>
       <button class="sheet-apply-btn" style="margin-top:4px;" onclick="Planner.openRoutineEditor()">+ 새 루틴 만들기</button>
+      <a class="pickle-prompt-btn" href="prompt:GymStack 미니앱 내 운동 기록과 장비에 맞는 오늘의 맞춤 루틴을 짜서 넣어줘">✨ 피클에게 맞춤 루틴 짜달라고 하기</a>
     </div>
 
     <div class="planner-section">
       <div class="section-label">템플릿</div>
       <div id="tplPickList"></div>
     </div>
-
-    <div class="planner-section">
-      <div class="section-label">JSON 플래너 불러오기</div>
-      <textarea class="planner-textarea" id="plannerInput" placeholder='{"label":"루틴 이름","exercises":[{"name":"플로어 프레스","sets":3}, ...]}'></textarea>
-      <button class="planner-load-btn" id="plannerLoadBtn">불러오기</button>
-      <div class="planner-msg" id="plannerMsg"></div>
-    </div>
   </div>
 
   <!-- ══ 기록 탭 ══════════════════════════════════════ -->
   <div id="historyTab" style="display:none;">
-    <div class="section-label" style="margin-bottom:10px;">대시보드</div>
+    <div class="section-label" style="margin-bottom:8px;">루틴별 보기</div>
+    <div class="history-filter-row" id="historyFilterRow"></div>
+
+    <div class="section-label" style="margin:14px 0 10px;">대시보드</div>
     <div class="stat-cards">
       <div class="stat-card">
         <div class="stat-value" id="statStreak">0</div>
@@ -115,7 +162,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-value" id="statWeekCount">0</div>
-        <div class="stat-label">이번 주 운동 횟수</div>
+        <div class="stat-label">이번 주 횟수</div>
       </div>
       <div class="stat-card">
         <div class="stat-value" id="statTotalDays">0</div>
@@ -126,6 +173,29 @@
         <div class="stat-label">총 완료 세트</div>
       </div>
     </div>
+    <div class="stat-sub-bar" id="statSubBar"></div>
+
+    <div class="heatmap-card">
+      <div class="heatmap-header">
+        <span class="heatmap-title">운동 잔디 (8주)</span>
+        <span class="heatmap-meta" id="heatmapMeta">최근 8주 · 0일 운동</span>
+      </div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+      <div class="heatmap-legend">
+        <span>적음</span>
+        <i class="hm-cell lv-0"></i>
+        <i class="hm-cell lv-1"></i>
+        <i class="hm-cell lv-2"></i>
+        <i class="hm-cell lv-3"></i>
+        <i class="hm-cell lv-4"></i>
+        <span>많음</span>
+      </div>
+    </div>
+
+    <a class="pickle-prompt-btn" style="margin-top:12px;margin-bottom:4px;" href="prompt:GymStack 미니앱 내 최근 운동 기록과 볼륨 추이를 분석해서, 다음 단계 점진적 과부하 루틴을 제안하고 원하면 바로 추가해줘">🤖 피클 AI 볼륨 분석 · 다음 루틴 업그레이드</a>
+
+    <div class="section-label" style="margin:14px 0 10px;">루틴별 누적 현황</div>
+    <div id="routineBreakdownList"></div>
 
     <div class="section-label" style="margin:14px 0 10px;">차트</div>
     <div class="chart-tabs">
@@ -197,6 +267,15 @@
       </div>
     </div>
     <div class="settings-section">
+      <div class="section-label">무게 조절 단위</div>
+      <div class="theme-bar" id="weightStepBar">
+        <button type="button" class="theme-btn weight-step-btn" data-step="1">1kg</button>
+        <button type="button" class="theme-btn weight-step-btn" data-step="2.5">2.5kg</button>
+        <button type="button" class="theme-btn weight-step-btn" data-step="5">5kg</button>
+        <button type="button" class="theme-btn weight-step-btn" data-step="10">10kg</button>
+      </div>
+    </div>
+    <div class="settings-section">
       <div class="section-label">소리 & 진동</div>
       <div class="sound-bar">
         <label>완료음 / 진동</label>
@@ -222,6 +301,88 @@
 </div>
 
 
+<!-- ══ 기록 복사 시트 (선택 복사) ══ -->
+<div class="sheet-overlay" id="copySheetOverlay" onclick="closeCopySheet()"></div>
+<div class="sheet-panel" id="copySheet">
+  <div class="sheet-handle-row"><div class="sheet-handle"></div></div>
+  <div class="sheet-header">
+    <div class="sheet-title">운동 기록 텍스트</div>
+    <button class="sheet-close" onclick="closeCopySheet()">×</button>
+  </div>
+  <div class="sheet-body">
+    <div class="yt-sheet-desc">아래 텍스트를 길게 눌러 복사해서 Notion·메모장에 붙여넣으세요.</div>
+    <pre class="copy-sheet-text" id="copySheetText"></pre>
+    <button type="button" class="reset-btn" onclick="closeCopySheet()" style="margin-top:12px;">닫기</button>
+  </div>
+</div>
+
+<!-- ══ 종목 즉시 교체 시트 ══ -->
+<div class="sheet-overlay" id="swapSheetOverlay" onclick="closeSwapSheet()"></div>
+<div class="sheet-panel" id="swapSheet">
+  <div class="sheet-handle-row"><div class="sheet-handle"></div></div>
+  <div class="sheet-header">
+    <div class="sheet-title">종목 즉시 교체</div>
+    <button class="sheet-close" onclick="closeSwapSheet()">×</button>
+  </div>
+  <div class="sheet-body">
+    <div class="yt-sheet-desc">기구가 사용 중이거나 컨디션이 다를 때 현재 종목을 바로 바꿀 수 있어요.</div>
+    <div class="swap-custom-row">
+      <input type="text" id="swapCustomInput" class="editor-name-input" placeholder="직접 종목명 입력 (예: 머신 체스트 프레스)" style="margin-bottom:0;flex:1;">
+      <button type="button" class="routine-start-btn" id="swapCustomBtn" style="height:42px;padding:0 14px;">교체</button>
+    </div>
+    <div class="swap-chip-grid" id="swapChipGrid"></div>
+  </div>
+</div>
+
+<!-- ══ YouTube · 자세 가이드 시트 (mini-app 정적 링크 호환) ══ -->
+<div class="sheet-overlay" id="ytSheetOverlay" onclick="closeYoutubeSheet()"></div>
+<div class="sheet-panel" id="ytSheet">
+  <div class="sheet-handle-row"><div class="sheet-handle"></div></div>
+  <div class="sheet-header">
+    <div class="sheet-title" id="ytSheetTitle">종목 자세 가이드</div>
+    <button class="sheet-close" onclick="closeYoutubeSheet()">×</button>
+  </div>
+  <div class="sheet-body">
+    <a class="pickle-prompt-btn" id="ytSheetPrompt" href="prompt:GymStack에서 방금 선택한 운동 종목의 자세 핵심 포인트와 주의할 점을 짧게 알려줘" style="margin-top:0;margin-bottom:14px;min-height:48px;font-size:14.5px;">✨ 피클에게 자세 포인트 물어보기</a>
+    <div class="yt-sheet-desc" id="ytSheetDesc">아래 버튼을 누르면 해당 종목 YouTube 검색 결과로 바로 이동합니다.</div>
+    <div class="yt-sheet-keyword" id="ytSheetKeyword"></div>
+    <div id="ytStaticLinks">
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="덤벨 스쿼트" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%EC%8A%A4%EC%BF%BC%ED%8A%B8+%EC%9E%90%EC%84%B8">▶ 덤벨 스쿼트 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="덤벨 런지" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%EB%9F%B0%EC%A7%80+%EC%9E%90%EC%84%B8">▶ 덤벨 런지 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="덤벨 데드리프트" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%EB%8D%B0%EB%93%9C%EB%A6%AC%ED%94%84%ED%8A%B8+%EC%9E%90%EC%84%B8">▶ 덤벨 데드리프트 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="플로어 프레스" href="https://www.youtube.com/results?search_query=%ED%94%8C%EB%A1%9C%EC%96%B4+%ED%94%84%EB%A0%88%EC%8A%A4+%EC%9E%90%EC%84%B8">▶ 플로어 프레스 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="플로어 프레스 (모아서)" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%ED%81%B4%EB%A1%9C%EC%A6%88+%ED%94%8C%EB%A1%9C%EC%96%B4+%ED%94%84%EB%A0%88%EC%8A%A4+%EC%9E%90%EC%84%B8">▶ 플로어 프레스 (모아서) 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="원암 덤벨 로우" href="https://www.youtube.com/results?search_query=%EC%9B%90%EC%95%94+%EB%8D%A4%EB%B2%A8+%EB%A1%9C%EC%9A%B0+%EC%9E%90%EC%84%B8">▶ 원암 덤벨 로우 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="숄더 프레스" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%EC%88%84%EB%8D%94+%ED%94%84%EB%A0%88%EC%8A%A4+%EC%9E%90%EC%84%B8">▶ 숄더 프레스 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="레터럴 레이즈" href="https://www.youtube.com/results?search_query=%EC%82%AC%EC%9D%B4%EB%93%9C+%EB%A0%88%ED%84%B0%EB%9F%B4+%EB%A0%88%EC%9D%B4%EC%A6%88+%EC%9E%90%EC%84%B8">▶ 레터럴 레이즈 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="프론트 레이즈" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%ED%94%84%EB%A1%A0%ED%8A%B8+%EB%A0%88%EC%9D%B4%EC%A6%88+%EC%9E%90%EC%84%B8">▶ 프론트 레이즈 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="이두 컬" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%EC%9D%B4%EB%91%90+%EC%BB%AC+%EC%9E%90%EC%84%B8">▶ 이두 컬 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="해머 컬" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%ED%95%B4%EB%A8%B8+%EC%BB%AC+%EC%9E%90%EC%84%B8">▶ 해머 컬 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="덤벨 힙 쓰러스트" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%ED%9E%99+%EC%93%B0%EB%9F%AC%EC%8A%A4%ED%8A%B8+%EC%9E%90%EC%84%B8">▶ 덤벨 힙 쓰러스트 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="덤벨 카프 레이즈" href="https://www.youtube.com/results?search_query=%EB%8D%A4%EB%B2%A8+%EC%B9%B4%ED%94%84+%EB%A0%88%EC%9D%B4%EC%A6%88+%EC%9E%90%EC%84%B8">▶ 덤벨 카프 레이즈 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="푸시업" href="https://www.youtube.com/results?search_query=%ED%91%B8%EC%8B%9C%EC%97%85+%EC%9E%90%EC%84%B8">▶ 푸시업 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="와이드 푸시업" href="https://www.youtube.com/results?search_query=%EC%99%80%EC%9D%B4%EB%93%9C+%ED%91%B8%EC%8B%9C%EC%97%85+%EC%9E%90%EC%84%B8">▶ 와이드 푸시업 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="딥스" href="https://www.youtube.com/results?search_query=%EB%94%A5%EC%8A%A4+%EC%9E%90%EC%84%B8">▶ 딥스 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="스쿼트" href="https://www.youtube.com/results?search_query=%EB%A7%A8%EB%AA%B8+%EC%8A%A4%EC%BF%BC%ED%8A%B8+%EC%9E%90%EC%84%B8">▶ 스쿼트 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="런지" href="https://www.youtube.com/results?search_query=%EB%A7%A8%EB%AA%B8+%EB%9F%B0%EC%A7%80+%EC%9E%90%EC%84%B8">▶ 런지 영상 검색</a>
+      <a class="yt-sheet-open-btn yt-static-link" data-ex="플랭크" href="https://www.youtube.com/results?search_query=%ED%94%8C%EB%9E%AD%ED%81%AC+%EC%9E%90%EC%84%B8">▶ 플랭크 영상 검색</a>
+    </div>
+    <a class="yt-sheet-open-btn" id="ytSheetFallback" href="https://www.youtube.com" style="display:none;">▶ YouTube 앱/브라우저 열기</a>
+  </div>
+</div>
+
+<!-- ══ 인앱 토스트 & 확인 모달 (mini-app 호환) ══ -->
+<div class="pickle-toast" id="pickleToast" role="status" aria-live="polite"></div>
+<div class="pickle-confirm-overlay" id="pickleConfirmOverlay">
+  <div class="pickle-confirm-box" role="dialog" aria-modal="true">
+    <div class="pickle-confirm-msg" id="pickleConfirmMsg"></div>
+    <div class="pickle-confirm-actions">
+      <button class="pickle-confirm-cancel" id="pickleConfirmCancel" type="button">취소</button>
+      <button class="pickle-confirm-ok" id="pickleConfirmOk" type="button">확인</button>
+    </div>
+  </div>
+</div>
+
 <script src="js/state.js"></script>
 <script src="js/timer.js"></script>
 <script src="js/planner.js"></script>
@@ -238,6 +399,103 @@ function closeSettingsSheet() {
   document.getElementById('settingsSheet').classList.remove('open');
   document.body.style.overflow = '';
 }
+function openYoutubeSheet(name) {
+  const titleEl = document.getElementById('ytSheetTitle');
+  const kwEl = document.getElementById('ytSheetKeyword');
+  const descEl = document.getElementById('ytSheetDesc');
+  const fallbackEl = document.getElementById('ytSheetFallback');
+  if (titleEl) titleEl.textContent = name + ' · 자세 가이드';
+  if (kwEl) kwEl.textContent = name + ' 자세';
+  try { localStorage.setItem('gymstack_ask_exercise', String(name || '')); } catch {}
+
+  let matched = false;
+  document.querySelectorAll('.yt-static-link').forEach(a => {
+    const isHit = a.dataset.ex === name;
+    a.style.display = isHit ? 'flex' : 'none';
+    if (isHit) matched = true;
+  });
+  if (fallbackEl) fallbackEl.style.display = matched ? 'none' : 'flex';
+  if (descEl) {
+    descEl.textContent = matched
+      ? '아래 버튼을 누르면 해당 종목 YouTube 검색 결과로 바로 이동합니다.'
+      : '커스텀 종목은 검색어를 길게 눌러 복사한 뒤 YouTube를 열어 주세요.';
+  }
+
+  document.getElementById('ytSheetOverlay').classList.add('open');
+  document.getElementById('ytSheet').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeYoutubeSheet() {
+  document.getElementById('ytSheetOverlay').classList.remove('open');
+  document.getElementById('ytSheet').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function openCopySheet(text) {
+  const textEl = document.getElementById('copySheetText');
+  if (textEl) textEl.textContent = String(text || '');
+  document.getElementById('copySheetOverlay').classList.add('open');
+  document.getElementById('copySheet').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeCopySheet() {
+  document.getElementById('copySheetOverlay').classList.remove('open');
+  document.getElementById('copySheet').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function openSwapSheet() {
+  if (!Session || !Session.exercises || !Session.exercises[Session.exIdx]) return;
+  const grid = document.getElementById('swapChipGrid');
+  const curName = Session.exercises[Session.exIdx].name;
+  const input = document.getElementById('swapCustomInput');
+  if (input) input.value = '';
+  if (grid) {
+    const names = Array.from(new Set(
+      (typeof DEFAULT_TEMPLATES !== 'undefined' ? DEFAULT_TEMPLATES : [])
+        .flatMap(t => (t.exercises || []).map(e => e.name))
+    ));
+    grid.innerHTML = '';
+    names.forEach(n => {
+      if (n === curName) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swap-chip';
+      btn.textContent = n;
+      btn.onclick = () => applySwapExercise(n);
+      grid.appendChild(btn);
+    });
+  }
+  const customBtn = document.getElementById('swapCustomBtn');
+  if (customBtn) {
+    customBtn.onclick = () => {
+      const val = (input ? input.value : '').trim();
+      if (!val) { if (window.showToast) showToast('교체할 종목명을 입력해 주세요.'); return; }
+      applySwapExercise(val);
+    };
+  }
+  document.getElementById('swapSheetOverlay').classList.add('open');
+  document.getElementById('swapSheet').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeSwapSheet() {
+  document.getElementById('swapSheetOverlay').classList.remove('open');
+  document.getElementById('swapSheet').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function applySwapExercise(newName) {
+  if (!Session || !Session.exercises || !Session.exercises[Session.exIdx]) return;
+  const ex = Session.exercises[Session.exIdx];
+  const prev = (typeof History !== 'undefined' && History.getExerciseStats) ? History.getExerciseStats(newName) : null;
+  ex.name = newName;
+  if (prev && prev.lastWeight > 0) ex.weight = prev.lastWeight;
+  if (prev && prev.lastReps > 0) ex.reps = prev.lastReps;
+  closeSwapSheet();
+  if (typeof TimerUI !== 'undefined' && TimerUI.render) TimerUI.render();
+  if (window.showToast) showToast('"' + newName + '"(으)로 교체했어요!');
+}
+window.openYoutubeSheet = openYoutubeSheet;
+window.closeYoutubeSheet = closeYoutubeSheet;
+window.openCopySheet = openCopySheet;
+window.closeCopySheet = closeCopySheet;
 </script>
 </body>
 </html>

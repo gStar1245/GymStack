@@ -1,3 +1,28 @@
+// ── 인앱 토스트 & 확인 모달 (mini-app 호환: alert/confirm 대체) ──
+let _toastTimer = null;
+window.showToast = function(msg) {
+  const el = document.getElementById('pickleToast');
+  if (!el) return;
+  el.textContent = String(msg || '');
+  el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+};
+window.showConfirm = function(msg, onOk, okLabel = '확인') {
+  const overlay = document.getElementById('pickleConfirmOverlay');
+  const msgEl = document.getElementById('pickleConfirmMsg');
+  const okBtn = document.getElementById('pickleConfirmOk');
+  const cancelBtn = document.getElementById('pickleConfirmCancel');
+  if (!overlay || !msgEl || !okBtn || !cancelBtn) return;
+  msgEl.textContent = String(msg || '');
+  okBtn.textContent = okLabel;
+  overlay.classList.add('open');
+  const close = () => overlay.classList.remove('open');
+  okBtn.onclick = () => { close(); if (typeof onOk === 'function') onOk(); };
+  cancelBtn.onclick = close;
+  overlay.onclick = e => { if (e.target === overlay) close(); };
+};
+
 // ── 앱 메인 ───────────────────────────────────────────
 const App = (() => {
   let currentTab = 'timer';
@@ -36,6 +61,22 @@ const App = (() => {
     soundToggle.checked = Settings.soundEnabled;
     soundToggle.addEventListener('change', () => { Settings.soundEnabled = soundToggle.checked; });
 
+    // 무게 증감 단위 버튼 (1 / 2.5 / 5kg)
+    const refreshStepBtns = () => {
+      const cur = Settings.weightStep;
+      document.querySelectorAll('.weight-step-btn').forEach(btn => {
+        btn.classList.toggle('active', parseFloat(btn.dataset.step) === cur);
+      });
+    };
+    refreshStepBtns();
+    document.querySelectorAll('.weight-step-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Settings.weightStep = parseFloat(btn.dataset.step);
+        refreshStepBtns();
+        if (Session.exercises[Session.exIdx]) TimerUI.updateStepper(Session.exercises[Session.exIdx]);
+      });
+    });
+
     // 테마 버튼
     document.getElementById('themeDark').addEventListener('click', () => applyTheme('dark'));
     document.getElementById('themeLight').addEventListener('click', () => applyTheme('light'));
@@ -51,6 +92,29 @@ const App = (() => {
 
     // 타이머 카드 탭
     document.getElementById('timerCard').addEventListener('click', Timer.handleCardTap);
+    document.getElementById('completeSetBtn')?.addEventListener('click', () => Timer.handleCardTap());
+    document.getElementById('undoSetBtn')?.addEventListener('click', () => Timer.undoLastSet());
+    document.getElementById('restMinusBtn')?.addEventListener('click', () => Timer.adjustRest(-10));
+    document.getElementById('restPlusBtn')?.addEventListener('click', () => Timer.adjustRest(10));
+    document.getElementById('restSkipBtn')?.addEventListener('click', () => Timer.skipRest());
+    bindHoldStepper('weightMinusBtn', () => Timer.adjustWeight(-Settings.weightStep));
+    bindHoldStepper('weightPlusBtn', () => Timer.adjustWeight(Settings.weightStep));
+    bindHoldStepper('repsMinusBtn', () => Timer.adjustReps(-1));
+    bindHoldStepper('repsPlusBtn', () => Timer.adjustReps(1));
+
+    // 운동 중 퀵 액션 (+1세트 추가 / 종목 즉시 교체)
+    document.getElementById('addSetQuickBtn')?.addEventListener('click', () => {
+      if (Session.resting) { showToast('휴식 중에는 잠시 후 추가해 주세요.'); return; }
+      const ex = Session.exercises[Session.exIdx];
+      if (!ex) return;
+      ex.sets = Math.min(20, (Number(ex.sets) || 1) + 1);
+      TimerUI.render();
+      showToast(ex.name + ' 총 ' + ex.sets + '세트로 늘렸어요!');
+    });
+    document.getElementById('swapExQuickBtn')?.addEventListener('click', () => {
+      if (Session.resting) { showToast('휴식 중에는 잠시 후 교체해 주세요.'); return; }
+      if (window.openSwapSheet) window.openSwapSheet();
+    });
 
     // Enter 키
     document.addEventListener('keydown', e => {
@@ -70,15 +134,12 @@ const App = (() => {
 
     // 기본 템플릿 복원
     document.getElementById('resetTemplatesBtn')?.addEventListener('click', () => {
-      if (confirm('기본 템플릿 5종으로 초기화할까요?')) {
+      showConfirm('기본 템플릿 5종으로 초기화할까요?', () => {
         Templates.reset();
         Planner.renderTemplateList();
-        alert('기본 템플릿이 복원되었습니다.');
-      }
+        showToast('기본 템플릿이 복원되었습니다.');
+      }, '초기화');
     });
-
-    // 플래너 JSON 불러오기
-    document.getElementById('plannerLoadBtn')?.addEventListener('click', Planner.loadPlannerJSON);
 
     // 루틴 에디터
     document.getElementById('saveRoutineBtn')?.addEventListener('click', Planner.saveEditRoutine);
@@ -102,6 +163,20 @@ const App = (() => {
       });
     });
 
+    // 첫 방문 한 줄 안내 배너 (닫으면 다시 안 뜸)
+    const banner = document.getElementById('onboardBanner');
+    const closeBannerBtn = document.getElementById('onboardCloseBtn');
+    if (banner && lsGet('v3_tip_dismissed', false) !== true) {
+      banner.style.display = 'block';
+    }
+    closeBannerBtn?.addEventListener('click', () => {
+      if (banner) banner.style.display = 'none';
+      lsSet('v3_tip_dismissed', true);
+    });
+
+    // 조건부 좌우 스와이프 탭 전환 (타이머 진행 중·시트·가로 스크롤 영역 제외)
+    bindConditionalSwipe();
+
     // 초기 렌더
     TimerUI.updateClock();
     Timer.requestWakeLock();
@@ -121,6 +196,69 @@ const App = (() => {
     }
   }
 
+  // ── 조건부 좌우 스와이프 탭 전환 ─────────────────────
+  function bindConditionalSwipe() {
+    const order = ['timer', 'planner', 'history'];
+    let sx = 0, sy = 0, tracking = false;
+    const blockedSelector = '.history-filter-row, .stepper-panel, .ex-list, .drag-handle, input, textarea, select, button, a, .sheet-panel, .pickle-confirm-overlay';
+    document.addEventListener('touchstart', e => {
+      if (!e.touches || e.touches.length !== 1) { tracking = false; return; }
+      if (document.querySelector('.sheet-panel.open, .pickle-confirm-overlay.open')) { tracking = false; return; }
+      const mainView = document.getElementById('mainView');
+      if (currentTab === 'timer' && mainView && mainView.style.display === 'block') { tracking = false; return; }
+      if (e.target && e.target.closest && e.target.closest(blockedSelector)) { tracking = false; return; }
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+      tracking = false;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      const idx = order.indexOf(currentTab);
+      if (idx === -1) return;
+      if (dx < 0 && idx < order.length - 1) switchTab(order[idx + 1]);
+      else if (dx > 0 && idx > 0) switchTab(order[idx - 1]);
+    }, { passive: true });
+  }
+
+  // 꾹 누르기 반복 헬퍼 (짧은 탭 1회, 길게 누르면 최대 10회 연속 증감)
+  function bindHoldStepper(btnId, stepFn) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    let holdTimer = null;
+    let repeatTimer = null;
+    let count = 0;
+    let active = false;
+    const stop = () => {
+      active = false;
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+    };
+    const start = e => {
+      if (e.type === 'touchstart') e.preventDefault();
+      if (active) return;
+      active = true;
+      count = 1;
+      stepFn();
+      holdTimer = setTimeout(() => {
+        repeatTimer = setInterval(() => {
+          if (count >= 10) { stop(); return; }
+          count++;
+          stepFn();
+        }, 110);
+      }, 320);
+    };
+    btn.addEventListener('touchstart', start, { passive: false });
+    btn.addEventListener('touchend', stop);
+    btn.addEventListener('touchcancel', stop);
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('mouseup', stop);
+    btn.addEventListener('mouseleave', stop);
+  }
+
   function applyTheme(t) {
     Settings.theme = t;
     document.documentElement.classList.toggle('light', t === 'light');
@@ -131,19 +269,22 @@ const App = (() => {
   function copyRecord(isDone) {
     // 완료 후 복사: 완료 시점에 저장된 record 사용 (재계산 시 시간 오차 방지)
     const record = (isDone && Session._lastRecord) ? Session._lastRecord : Session.buildRecord();
-    const text = JSON.stringify(record, null, 2);
-    navigator.clipboard.writeText(text).then(() => {
-      const btn = document.getElementById(isDone ? 'doneCopyBtn' : 'midCopyBtn');
-      const orig = btn.textContent;
-      btn.textContent = '✓ 복사 완료';
-      btn.classList.add('copied');
-      setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
-    }).catch(() => {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); document.execCommand('copy');
-      document.body.removeChild(ta);
+    const totalVol = (record.exercises || []).reduce((s, e) => s + (e.volume || 0), 0);
+    const lines = [
+      '🏋️ ' + record.routineName + ' · ' + record.date,
+      '소요 ' + record.durationMin + '분 · ' + record.completedSets + '/' + record.totalSets + '세트' + (totalVol > 0 ? ' · 총 볼륨 ' + totalVol.toLocaleString() + 'kg' : ''),
+      '',
+    ];
+    (record.exercises || []).forEach(ex => {
+      const logs = Array.isArray(ex.setLogs) ? ex.setLogs : [];
+      if (logs.length) {
+        const detail = logs.map(l => (l.weight > 0 ? l.weight + 'kg×' + l.reps : l.reps + '회')).join(', ');
+        lines.push('- ' + ex.name + ': ' + detail + (ex.volume > 0 ? ' (' + ex.volume.toLocaleString() + 'kg)' : ''));
+      } else {
+        lines.push('- ' + ex.name + ': ' + ex.setsCompleted + '/' + ex.sets + '세트' + (ex.volume > 0 ? ' (' + ex.volume.toLocaleString() + 'kg)' : ''));
+      }
     });
+    if (window.openCopySheet) window.openCopySheet(lines.join('\n'));
   }
 
   function resetAll() {

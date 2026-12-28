@@ -82,11 +82,22 @@ function escHtml(s) {
 
 // ── 설정 ──────────────────────────────────────────────
 const Settings = {
-  get theme() { return lsGet('v2_theme', 'dark'); },
+  get theme() {
+    const saved = lsGet('v2_theme', null);
+    if (saved === 'dark' || saved === 'light') return saved;
+    try {
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    } catch { return 'dark'; }
+  },
   set theme(v) { lsSet('v2_theme', v); },
   get restDuration() { return lsGet('v2_rest', 60); },
   set restDuration(v) { lsSet('v2_rest', v); },
   get soundEnabled() { return lsGet('v2_sound', true); },
+  get weightStep() {
+    const v = Number(lsGet('v2_weight_step', 2.5));
+    return (v === 1 || v === 2.5 || v === 5 || v === 10) ? v : 2.5;
+  },
+  set weightStep(v) { lsSet('v2_weight_step', v); },
   set soundEnabled(v) { lsSet('v2_sound', v); },
   get lastRoutineId() { return lsGet('v2_last_routine', null); },
   set lastRoutineId(v) { lsSet('v2_last_routine', v); },
@@ -151,6 +162,26 @@ const History = {
     }
     return streak;
   },
+  getExerciseStats(name) {
+    const list = this.getAll();
+    const target = String(name || '').trim();
+    if (!target) return null;
+    let last = null;
+    let prWeight = 0, prReps = 0, prVol = 0;
+    for (const r of list) {
+      const ex = (r.exercises || []).find(e => String(e.name || '').trim() === target && (e.setsCompleted > 0 || (e.setLogs && e.setLogs.length)));
+      if (!ex) continue;
+      const logs = Array.isArray(ex.setLogs) && ex.setLogs.length ? ex.setLogs : null;
+      const w = logs ? Math.max(...logs.map(l => Number(l.weight) || 0)) : (Number(ex.weight) || 0);
+      const rep = logs ? (Number(logs[logs.length - 1].reps) || 0) : (Number(ex.reps) || 0);
+      const vol = Number(ex.volume) || (w * rep * (Number(ex.setsCompleted) || 1));
+      if (!last) last = { weight: w, reps: rep, date: r.date };
+      if (w > prWeight) prWeight = w;
+      if (rep > prReps) prReps = rep;
+      if (vol > prVol) prVol = vol;
+    }
+    return last ? { lastWeight: last.weight, lastReps: last.reps, lastDate: last.date, prWeight, prReps, prVol } : null;
+  },
 };
 
 // ── 현재 세션 상태 ─────────────────────────────────────
@@ -165,13 +196,21 @@ const Session = {
   startDateTime: '',
 
   init(exercises, routineName) {
-    this.exercises = exercises.map(e => ({
-      name: e.name,
-      sets: e.sets,
-      setsCompleted: 0,
-      weight: e.weight || 0,
-      reps: e.reps || 0,
-    }));
+    this.exercises = exercises.map(e => {
+      const prev = History.getExerciseStats(e.name);
+      const fallbackWeight = (String(e.name || '').includes('덤벨') || String(e.name || '').includes('프레스') || String(e.name || '').includes('레이즈') || String(e.name || '').includes('컬') ? 10 : 0);
+      const fallbackReps = (String(e.name || '').includes('플랭크') ? 45 : 12);
+      const defWeight = Number(e.weight) || (prev && prev.lastWeight > 0 ? prev.lastWeight : fallbackWeight);
+      const defReps = Number(e.reps) || (prev && prev.lastReps > 0 ? prev.lastReps : fallbackReps);
+      return {
+        name: e.name,
+        sets: e.sets,
+        setsCompleted: 0,
+        weight: defWeight,
+        reps: defReps,
+        setLogs: [],
+      };
+    });
     this.routineName = routineName;
     this.exIdx = 0;
     this.resting = false;
@@ -199,12 +238,21 @@ const Session = {
       id: Date.now().toString(36),
       date,
       routineName: this.routineName,
-      exercises: this.exercises.map(e => ({
-        name: e.name, sets: e.sets,
-        setsCompleted: e.setsCompleted,
-        weight: e.weight, reps: e.reps,
-        volume: e.weight > 0 ? e.weight * e.reps * Math.min(e.setsCompleted, e.sets) : 0,
-      })),
+      exercises: this.exercises.map(e => {
+        const logs = Array.isArray(e.setLogs) ? e.setLogs : [];
+        const completed = Math.min(e.setsCompleted, e.sets);
+        const loggedVol = logs.reduce((s, l) => s + ((Number(l.weight) || 0) * (Number(l.reps) || 0)), 0);
+        const fallbackVol = e.weight > 0 ? e.weight * e.reps * completed : 0;
+        return {
+          name: e.name,
+          sets: e.sets,
+          setsCompleted: e.setsCompleted,
+          weight: e.weight,
+          reps: e.reps,
+          setLogs: logs,
+          volume: loggedVol > 0 ? loggedVol : fallbackVol,
+        };
+      }),
       durationMin,
       totalSets,
       completedSets,
