@@ -56,8 +56,8 @@ const HistoryUI = (() => {
 
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    // 월요일 시작 기준 앞 빈칸 개수 (월=0 ... 일=6)
-    const leadingBlanks = (firstDay.getDay() + 6) % 7;
+    // 일요일 시작 기준 앞 빈칸 개수 (일=0 ... 토=6)
+    const leadingBlanks = firstDay.getDay();
 
     let activeDays = 0;
     let totalSetsMonth = 0;
