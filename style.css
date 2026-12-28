@@ -1192,3 +1192,43 @@ html.light .timer-state-badge.rest {
 .current-ex-card.rest-end-flash {
   animation: restEndFlash 0.85s ease-out;
 }
+
+/* ── 템플릿 인라인 3단 모드 스위치 (덤벨 / 기구 / 믹스) ── */
+.section-header-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.section-header-inline .section-label {
+  margin-bottom: 0 !important;
+}
+.mode-pill-group {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+.mode-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.mode-pill.active {
+  background: #c8f135;
+  color: #0d0f12;
+}
+html.light .mode-pill.active {
+  background: #1a1e24;
+  color: #c8f135;
+}
