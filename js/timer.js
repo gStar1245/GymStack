@@ -607,10 +607,29 @@ const TimerUI = (() => {
   let ringAnimEndAt = 0;
   let ringAnimTotalMs = 60000;
 
+  function _lerpHex(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const ar = (pa >> 16) & 255, ag = (pa >> 8) & 255, ab = pa & 255;
+    const br = (pb >> 16) & 255, bg = (pb >> 8) & 255, bb = pb & 255;
+    const r = Math.round(ar + (br - ar) * t);
+    const g = Math.round(ag + (bg - ag) * t);
+    const bl = Math.round(ab + (bb - ab) * t);
+    return 'rgb(' + r + ', ' + g + ', ' + bl + ')';
+  }
+
+  function _getRingColor(ratio) {
+    // 1.0(시작): 라임 #c8f135 → 0.5(중간): 앰버 #f5b727 → 0.15 이하: 오렌지레드 #ef4444
+    if (ratio >= 0.5) return _lerpHex('#f5b727', '#c8f135', (ratio - 0.5) / 0.5);
+    return _lerpHex('#ef4444', '#f5b727', Math.max(0, ratio) / 0.5);
+  }
+
   function _runBorderRing() {
     const card = document.getElementById('timerCard');
     if (!card || !Session.resting) {
-      if (card) card.style.removeProperty('--rest-elapsed');
+      if (card) {
+        card.style.removeProperty('--rest-elapsed');
+        card.style.removeProperty('--rest-ring-color');
+      }
       ringRaf = null;
       return;
     }
@@ -618,6 +637,7 @@ const TimerUI = (() => {
     const ratio = Math.min(1, remMs / Math.max(1, ringAnimTotalMs));
     const elapsedDeg = (1 - ratio) * 360;
     card.style.setProperty('--rest-elapsed', elapsedDeg.toFixed(2) + 'deg');
+    card.style.setProperty('--rest-ring-color', _getRingColor(ratio));
     if (remMs > 0) {
       ringRaf = requestAnimationFrame(_runBorderRing);
     } else {

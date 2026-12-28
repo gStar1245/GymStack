@@ -1132,6 +1132,7 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
 .current-ex-card {
   position: relative;
   --rest-elapsed: 0deg;
+  --rest-ring-color: #c8f135;
 }
 .current-ex-card.resting-mode {
   border-color: transparent !important;
@@ -1142,8 +1143,8 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
   position: absolute;
   inset: -1.5px;
   border-radius: inherit;
-  padding: 2.2px;
-  background: conic-gradient(from 0deg, rgba(200, 241, 53, 0.14) 0deg var(--rest-elapsed), #c8f135 var(--rest-elapsed) 360deg);
+  padding: 2.6px;
+  background: conic-gradient(from 0deg, rgba(255, 255, 255, 0.08) 0deg var(--rest-elapsed), var(--rest-ring-color) var(--rest-elapsed) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1151,10 +1152,10 @@ html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
   z-index: 3;
 }
 html.light .current-ex-card.resting-mode::before {
-  background: conic-gradient(from 0deg, rgba(26, 30, 36, 0.12) 0deg var(--rest-elapsed), #1a1e24 var(--rest-elapsed) 360deg);
+  background: conic-gradient(from 0deg, rgba(26, 30, 36, 0.12) 0deg var(--rest-elapsed), var(--rest-ring-color) var(--rest-elapsed) 360deg);
 }
 .current-ex-card.resting-mode.rest-warn::before {
-  background: conic-gradient(from 0deg, rgba(251, 146, 60, 0.16) 0deg var(--rest-elapsed), #fb923c var(--rest-elapsed) 360deg);
+  background: conic-gradient(from 0deg, rgba(239, 68, 68, 0.16) 0deg var(--rest-elapsed), var(--rest-ring-color) var(--rest-elapsed) 360deg);
 }
 .current-ex-card.resting-mode.rest-warn {
   animation: restWarnPulse 0.9s ease-in-out infinite;
