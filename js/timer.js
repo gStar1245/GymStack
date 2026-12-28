@@ -204,7 +204,7 @@ const Timer = (() => {
       clearInterval(restTimer);
       Session.resting = false;
       if (Session.pendingNext !== -1) { Session.exIdx = Session.pendingNext; Session.pendingNext = -1; }
-      playRestEnd(); vibrateLong(); TimerUI.render();
+      playRestEnd(); vibrateLong(); TimerUI.render(); TimerUI.flashRestEnd();
     } else {
       TimerUI.updateRestDisplay(remaining);
     }
@@ -599,19 +599,50 @@ const TimerUI = (() => {
 
   function startProgressBar(duration) {
     const bar = document.getElementById('progressBar');
-    if (!bar) return;
-    bar.style.transition = 'none'; bar.style.width = '100%';
-    setTimeout(() => { bar.style.transition = 'width ' + duration + 's linear'; bar.style.width = '0%'; }, 60);
+    if (bar) {
+      bar.style.transition = 'none'; bar.style.width = '100%';
+      setTimeout(() => { bar.style.transition = 'width ' + duration + 's linear'; bar.style.width = '0%'; }, 60);
+    }
+    const ring = document.getElementById('timerRingProgress');
+    if (ring) {
+      ring.style.transition = 'none';
+      ring.style.strokeDashoffset = '0';
+      ring.classList.remove('warn');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        ring.style.transition = 'stroke-dashoffset ' + duration + 's linear, stroke 0.25s ease';
+        ring.style.strokeDashoffset = '100';
+      }));
+    }
   }
 
   function stopProgressBar() {
     const bar = document.getElementById('progressBar');
     if (bar) { bar.style.transition = 'none'; bar.style.width = '100%'; }
+    const ring = document.getElementById('timerRingProgress');
+    if (ring) {
+      ring.style.transition = 'none';
+      ring.style.strokeDashoffset = '0';
+      ring.classList.remove('warn');
+    }
   }
 
   function updateRestDisplay(remaining) {
     const el = document.getElementById('timerDisplay');
     if (el) el.textContent = remaining + '초';
+    const card = document.getElementById('timerCard');
+    const ring = document.getElementById('timerRingProgress');
+    const isWarn = remaining <= 5 && remaining > 0;
+    if (card) card.classList.toggle('rest-warn', isWarn);
+    if (ring) ring.classList.toggle('warn', isWarn);
+  }
+
+  function flashRestEnd() {
+    const card = document.getElementById('timerCard');
+    if (!card) return;
+    card.classList.remove('rest-warn', 'rest-end-flash');
+    void card.offsetWidth;
+    card.classList.add('rest-end-flash');
+    setTimeout(() => card.classList.remove('rest-end-flash'), 900);
   }
 
   function updateClock() {
@@ -646,19 +677,34 @@ const TimerUI = (() => {
 
   function restoreProgressBar() {
     const bar = document.getElementById('progressBar');
-    if (!bar || !Session.resting) return;
+    const ring = document.getElementById('timerRingProgress');
+    if (!Session.resting) return;
     const total = Math.max(1, Settings.restDuration);
     const rem = Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000));
     Session.restRemaining = rem;
     const ratio = Math.min(1, rem / total);
-    bar.style.transition = 'none';
-    bar.style.width = (ratio * 100) + '%';
-    if (rem <= 0) return;
-    setTimeout(() => {
-      bar.style.transition = 'width ' + rem + 's linear';
-      bar.style.width = '0%';
-    }, 60);
+    if (bar) {
+      bar.style.transition = 'none';
+      bar.style.width = (ratio * 100) + '%';
+      if (rem > 0) {
+        setTimeout(() => {
+          bar.style.transition = 'width ' + rem + 's linear';
+          bar.style.width = '0%';
+        }, 60);
+      }
+    }
+    if (ring) {
+      ring.style.transition = 'none';
+      ring.style.strokeDashoffset = String((1 - ratio) * 100);
+      ring.classList.toggle('warn', rem <= 5 && rem > 0);
+      if (rem > 0) {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          ring.style.transition = 'stroke-dashoffset ' + rem + 's linear, stroke 0.25s ease';
+          ring.style.strokeDashoffset = '100';
+        }));
+      }
+    }
   }
 
-  return { render, showDone, startProgressBar, stopProgressBar, updateRestDisplay, updateClock, updateWakeIndicator, restoreProgressBar, updateStepper };
+  return { render, showDone, startProgressBar, stopProgressBar, updateRestDisplay, flashRestEnd, updateClock, updateWakeIndicator, restoreProgressBar, updateStepper };
 })();

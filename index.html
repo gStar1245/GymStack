@@ -57,6 +57,10 @@
 
     <div id="mainView" style="display:none;">
       <div class="current-ex-card" id="timerCard">
+        <svg class="timer-ring-svg" id="timerRingSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <rect class="timer-ring-track" x="1.5" y="1.5" width="97" height="97" rx="8" ry="8" pathLength="100" />
+          <rect class="timer-ring-progress" id="timerRingProgress" x="1.5" y="1.5" width="97" height="97" rx="8" ry="8" pathLength="100" />
+        </svg>
         <div class="timer-state-row">
           <span class="timer-state-badge work" id="timerStateBadge">세트 진행 중</span>
           <span class="ex-counter-elapsed" id="exCounterElapsed">경과 0분</span>
