@@ -1093,6 +1093,7 @@ html.light .pr-badge {
   border: 1px solid rgba(255, 255, 255, 0.04);
 }
 html.light .hm-cell { border-color: rgba(0, 0, 0, 0.05); }
+.hm-cell.blank { background: transparent; border-color: transparent; }
 .hm-cell.future { opacity: 0.28; }
 .hm-cell.today { outline: 1.5px solid #c8f135; outline-offset: 0.5px; }
 .hm-cell.lv-1 { background: rgba(200, 241, 53, 0.25); }

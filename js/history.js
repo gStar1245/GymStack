@@ -37,9 +37,10 @@ const HistoryUI = (() => {
     renderHistoryList();
   }
 
-  // ── 8주 운동 잔디 히트맵 ───────────────────────────
+  // ── 이번 달 운동 잔디 히트맵 (날짜 없는 7열 달력형) ───────────
   function renderHeatmap() {
     const wrap = document.getElementById('heatmapGrid');
+    const titleEl = document.getElementById('heatmapTitle');
     const meta = document.getElementById('heatmapMeta');
     if (!wrap) return;
     const records = getFiltered();
@@ -49,20 +50,28 @@ const HistoryUI = (() => {
     });
 
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const totalDays = 56; // 8주 × 7일
-    const dayOfWeek = today.getDay(); // 0=일..6=토
-    const endOffset = (dayOfWeek === 0 ? 0 : 7 - dayOfWeek); // 이번 주 일요일까지 정렬
-    const endDate = new Date(today); endDate.setDate(today.getDate() + endOffset);
+    const year = today.getFullYear();
+    const month = today.getMonth();
+    if (titleEl) titleEl.textContent = (month + 1) + '월 운동 잔디';
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    // 월요일 시작 기준 앞 빈칸 개수 (월=0 ... 일=6)
+    const leadingBlanks = (firstDay.getDay() + 6) % 7;
 
     let activeDays = 0;
-    let totalSets56 = 0;
+    let totalSetsMonth = 0;
     let html = '';
-    for (let i = totalDays - 1; i >= 0; i--) {
-      const d = new Date(endDate); d.setDate(endDate.getDate() - i);
+
+    for (let b = 0; b < leadingBlanks; b++) {
+      html += '<div class="hm-cell blank"></div>';
+    }
+    for (let day = 1; day <= lastDay.getDate(); day++) {
+      const d = new Date(year, month, day);
       const key = localDateStr(d);
       const isFuture = d > today;
       const sets = isFuture ? 0 : (setsByDate[key] || 0);
-      if (sets > 0) { activeDays++; totalSets56 += sets; }
+      if (sets > 0) { activeDays++; totalSetsMonth += sets; }
       let lvl = 0;
       if (sets >= 19) lvl = 4;
       else if (sets >= 13) lvl = 3;
@@ -73,7 +82,7 @@ const HistoryUI = (() => {
     }
     wrap.innerHTML = html;
     if (meta) {
-      meta.textContent = '최근 8주 · ' + activeDays + '일 운동 · ' + totalSets56 + '세트';
+      meta.textContent = activeDays + '일 운동 · ' + totalSetsMonth + '세트';
     }
   }
 
