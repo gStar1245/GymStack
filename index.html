@@ -270,6 +270,14 @@
       </div>
     </div>
     <div class="settings-section">
+      <div class="section-label">운동 환경 (기본 템플릿)</div>
+      <div class="theme-bar" id="gymModeBar">
+        <button type="button" class="theme-btn gym-mode-btn" data-mode="dumbbell">덤벨</button>
+        <button type="button" class="theme-btn gym-mode-btn" data-mode="machine">기구</button>
+        <button type="button" class="theme-btn gym-mode-btn" data-mode="mix">믹스</button>
+      </div>
+    </div>
+    <div class="settings-section">
       <div class="section-label">무게 조절 단위</div>
       <div class="theme-bar" id="weightStepBar">
         <button type="button" class="theme-btn weight-step-btn" data-step="1">1kg</button>
@@ -452,10 +460,9 @@ function openSwapSheet() {
   const input = document.getElementById('swapCustomInput');
   if (input) input.value = '';
   if (grid) {
-    const names = Array.from(new Set(
-      (typeof DEFAULT_TEMPLATES !== 'undefined' ? DEFAULT_TEMPLATES : [])
-        .flatMap(t => (t.exercises || []).map(e => e.name))
-    ));
+    const pool = (typeof Templates !== 'undefined' ? Templates.list() : [])
+      .concat(typeof DEFAULT_TEMPLATES !== 'undefined' ? DEFAULT_TEMPLATES : []);
+    const names = Array.from(new Set(pool.flatMap(t => (t.exercises || []).map(e => e.name))));
     grid.innerHTML = '';
     names.forEach(n => {
       if (n === curName) return;

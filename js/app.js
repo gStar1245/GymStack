@@ -61,7 +61,29 @@ const App = (() => {
     soundToggle.checked = Settings.soundEnabled;
     soundToggle.addEventListener('change', () => { Settings.soundEnabled = soundToggle.checked; });
 
-    // 무게 증감 단위 버튼 (1 / 2.5 / 5kg)
+    // 운동 환경 모드 버튼 (덤벨 / 기구 / 믹스)
+    const gymModeLabels = { dumbbell: '덤벨 홈트', machine: '헬스장 기구', mix: '믹스' };
+    const refreshGymModeBtns = () => {
+      const cur = Settings.gymMode;
+      document.querySelectorAll('.gym-mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === cur);
+      });
+    };
+    refreshGymModeBtns();
+    document.querySelectorAll('.gym-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.mode;
+        if (nextMode === Settings.gymMode) return;
+        Settings.gymMode = nextMode;
+        refreshGymModeBtns();
+        Planner.renderTemplateList();
+        const selectView = document.getElementById('selectView');
+        if (selectView && selectView.style.display !== 'none') Timer.showSelectView();
+        if (window.showToast) showToast((gymModeLabels[nextMode] || nextMode) + ' 템플릿 5종으로 전환했어요!');
+      });
+    });
+
+    // 무게 증감 단위 버튼 (1 / 2.5 / 5 / 10kg)
     const refreshStepBtns = () => {
       const cur = Settings.weightStep;
       document.querySelectorAll('.weight-step-btn').forEach(btn => {

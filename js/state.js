@@ -33,34 +33,115 @@ const DEFAULT_TEMPLATES = [
     ]},
 ];
 
-// ── 템플릿 저장소 (localStorage) ──────────────────────
+const MACHINE_TEMPLATES = [
+  { name: "가슴·삼두 (머신)", desc: "5종목 · 체스트 프레스→플라이→푸시다운",
+    exercises: [
+      { name: "체스트 프레스", sets: 4 }, { name: "인클라인 체스트 프레스", sets: 3 },
+      { name: "펙덱 플라이", sets: 3 }, { name: "케이블 푸시다운", sets: 3 },
+      { name: "트라이셉 로프 익스텐션", sets: 3 }
+    ]},
+  { name: "등·이두 (머신)", desc: "5종목 · 랫풀다운→로우→암 컬",
+    exercises: [
+      { name: "랫풀다운", sets: 4 }, { name: "시티드 케이블 로우", sets: 3 },
+      { name: "티바 로우 머신", sets: 3 }, { name: "암 컬 머신", sets: 3 },
+      { name: "케이블 해머 컬", sets: 3 }
+    ]},
+  { name: "하체 (머신)", desc: "5종목 · 레그 프레스→핵 스쿼트→컬",
+    exercises: [
+      { name: "레그 프레스", sets: 4 }, { name: "핵 스쿼트", sets: 3 },
+      { name: "레그 익스텐션", sets: 3 }, { name: "레그 컬", sets: 3 },
+      { name: "시티드 카프 레이즈", sets: 3 }
+    ]},
+  { name: "어깨·복근 (머신)", desc: "5종목 · 숄더 프레스→레이즈→크런치",
+    exercises: [
+      { name: "숄더 프레스 머신", sets: 4 }, { name: "케이블 레터럴 레이즈", sets: 3 },
+      { name: "리어 델트 플라이", sets: 3 }, { name: "케이블 크런치", sets: 3 },
+      { name: "행잉 레그레이즈", sets: 3 }
+    ]},
+  { name: "전신 순환 (머신)", desc: "5종목 · 헬스장 입문 올인원",
+    exercises: [
+      { name: "레그 프레스", sets: 3 }, { name: "체스트 프레스", sets: 3 },
+      { name: "랫풀다운", sets: 3 }, { name: "숄더 프레스 머신", sets: 3 },
+      { name: "케이블 푸시다운", sets: 3 }
+    ]},
+];
+
+const MIX_TEMPLATES = [
+  { name: "푸쉬 (가슴·어깨·삼두)", desc: "5종목 · 바벨·덤벨+케이블",
+    exercises: [
+      { name: "벤치 프레스", sets: 4 }, { name: "인클라인 덤벨 프레스", sets: 3 },
+      { name: "펙덱 플라이", sets: 3 }, { name: "숄더 프레스", sets: 3 },
+      { name: "케이블 푸시다운", sets: 3 }
+    ]},
+  { name: "풀 (등·이두)", desc: "5종목 · 랫풀다운+바벨·덤벨 로우",
+    exercises: [
+      { name: "랫풀다운", sets: 4 }, { name: "바벨 로우", sets: 3 },
+      { name: "원암 덤벨 로우", sets: 3 }, { name: "리어 델트 플라이", sets: 3 },
+      { name: "이두 컬", sets: 3 }
+    ]},
+  { name: "레그 (하체·코어)", desc: "5종목 · 스쿼트+머신+플랭크",
+    exercises: [
+      { name: "바벨 스쿼트", sets: 4 }, { name: "루마니안 데드리프트", sets: 3 },
+      { name: "레그 프레스", sets: 3 }, { name: "레그 컬", sets: 3 },
+      { name: "플랭크", sets: 2 }
+    ]},
+  { name: "상체 믹스", desc: "5종목 · 가슴·등·어깨 균형",
+    exercises: [
+      { name: "벤치 프레스", sets: 3 }, { name: "랫풀다운", sets: 3 },
+      { name: "시티드 케이블 로우", sets: 3 }, { name: "숄더 프레스", sets: 3 },
+      { name: "케이블 푸시다운", sets: 3 }
+    ]},
+  { name: "하체·전신 믹스", desc: "5종목 · 덤벨+머신+코어",
+    exercises: [
+      { name: "덤벨 스쿼트", sets: 3 }, { name: "레그 프레스", sets: 3 },
+      { name: "체스트 프레스", sets: 3 }, { name: "시티드 케이블 로우", sets: 3 },
+      { name: "케이블 크런치", sets: 3 }
+    ]},
+];
+
+function getDefaultTemplatesForMode(mode) {
+  if (mode === 'machine') return MACHINE_TEMPLATES;
+  if (mode === 'mix') return MIX_TEMPLATES;
+  return DEFAULT_TEMPLATES;
+}
+
+// ── 템플릿 저장소 (localStorage · 모드별 분리) ──────────
 const Templates = {
-  _key: 'v2_templates',
-  getAll() { return lsGet(this._key, null); },
+  _keyFor(mode) {
+    const m = mode || Settings.gymMode;
+    if (m === 'machine') return 'v2_templates_machine';
+    if (m === 'mix') return 'v2_templates_mix';
+    return 'v2_templates';
+  },
+  getAll() { return lsGet(this._keyFor(), null); },
   _init() {
+    const mode = Settings.gymMode;
     if (this.getAll() === null) {
-      const list = DEFAULT_TEMPLATES.map((t, i) => ({
-        id: 'tpl_' + i, name: t.name, desc: t.desc,
+      const src = getDefaultTemplatesForMode(mode);
+      const list = src.map((t, i) => ({
+        id: 'tpl_' + mode + '_' + i, name: t.name, desc: t.desc,
         exercises: t.exercises.map(e => ({ ...e }))
       }));
-      lsSet(this._key, list);
+      lsSet(this._keyFor(mode), list);
     }
   },
-  list() { this._init(); return lsGet(this._key, []); },
+  list() { this._init(); return lsGet(this._keyFor(), []); },
   save(tpl) {
     const list = this.list();
     const idx = list.findIndex(t => t.id === tpl.id);
     if (idx >= 0) list[idx] = tpl; else list.push(tpl);
-    lsSet(this._key, list);
+    lsSet(this._keyFor(), list);
   },
-  delete(id) { lsSet(this._key, this.list().filter(t => t.id !== id)); },
+  delete(id) { lsSet(this._keyFor(), this.list().filter(t => t.id !== id)); },
   genId() { return 'tpl_' + Date.now().toString(36); },
   reset() {
-    const list = DEFAULT_TEMPLATES.map((t, i) => ({
-      id: 'tpl_' + i, name: t.name, desc: t.desc,
+    const mode = Settings.gymMode;
+    const src = getDefaultTemplatesForMode(mode);
+    const list = src.map((t, i) => ({
+      id: 'tpl_' + mode + '_' + i, name: t.name, desc: t.desc,
       exercises: t.exercises.map(e => ({ ...e }))
     }));
-    lsSet(this._key, list);
+    lsSet(this._keyFor(mode), list);
   },
 };
 
@@ -98,6 +179,11 @@ const Settings = {
     return (v === 1 || v === 2.5 || v === 5 || v === 10) ? v : 2.5;
   },
   set weightStep(v) { lsSet('v2_weight_step', v); },
+  get gymMode() {
+    const m = lsGet('v2_gym_mode', 'dumbbell');
+    return (m === 'dumbbell' || m === 'machine' || m === 'mix') ? m : 'dumbbell';
+  },
+  set gymMode(v) { lsSet('v2_gym_mode', v); },
   set soundEnabled(v) { lsSet('v2_sound', v); },
   get lastRoutineId() { return lsGet('v2_last_routine', null); },
   set lastRoutineId(v) { lsSet('v2_last_routine', v); },
@@ -198,7 +284,10 @@ const Session = {
   init(exercises, routineName) {
     this.exercises = exercises.map(e => {
       const prev = History.getExerciseStats(e.name);
-      const fallbackWeight = (String(e.name || '').includes('덤벨') || String(e.name || '').includes('프레스') || String(e.name || '').includes('레이즈') || String(e.name || '').includes('컬') ? 10 : 0);
+      const nStr = String(e.name || '');
+      const fallbackWeight = nStr.includes('레그 프레스') || nStr.includes('핵 스쿼트') || nStr.includes('바벨') || nStr.includes('데드리프트') ? 40
+        : (nStr.includes('머신') || nStr.includes('케이블') || nStr.includes('랫풀다운') || nStr.includes('펙덱') || nStr.includes('레그 ') || nStr.includes('체스트') ? 25
+        : (nStr.includes('덤벨') || nStr.includes('프레스') || nStr.includes('레이즈') || nStr.includes('컬') ? 10 : 0));
       const fallbackReps = (String(e.name || '').includes('플랭크') ? 45 : 12);
       const defWeight = Number(e.weight) || (prev && prev.lastWeight > 0 ? prev.lastWeight : fallbackWeight);
       const defReps = Number(e.reps) || (prev && prev.lastReps > 0 ? prev.lastReps : fallbackReps);
