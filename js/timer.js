@@ -193,7 +193,7 @@ const Timer = (() => {
     restEndAt = Date.now() + restTotalSec * 1000;
     Session.pendingNext = nextIdx;
     TimerUI.render();
-    TimerUI.startProgressBar(restTotalSec);
+    TimerUI.startProgressBar(restTotalSec, restEndAt);
     clearInterval(restTimer);
     restTimer = setInterval(tickRest, 1000);
   }
@@ -232,7 +232,7 @@ const Timer = (() => {
     restEndAt = now + nextRem * 1000;
     Session.restRemaining = nextRem;
     TimerUI.updateRestDisplay(nextRem);
-    TimerUI.restoreProgressBar(restTotalSec);
+    TimerUI.restoreProgressBar(restTotalSec, restEndAt);
     if (window.showToast) showToast('휴식 ' + nextRem + '초');
   }
 
@@ -625,10 +625,10 @@ const TimerUI = (() => {
     }
   }
 
-  function startProgressBar(duration) {
+  function startProgressBar(duration, endAtMs) {
     if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
     ringAnimTotalMs = Math.max(1, Number(duration) || 60) * 1000;
-    ringAnimEndAt = restEndAt || (Date.now() + ringAnimTotalMs);
+    ringAnimEndAt = Number(endAtMs) || (Date.now() + ringAnimTotalMs);
     const card = document.getElementById('timerCard');
     if (card) card.style.setProperty('--rest-elapsed', '0deg');
     _runBorderRing();
@@ -689,15 +689,16 @@ const TimerUI = (() => {
     }
   }
 
-  function restoreProgressBar(customTotal) {
+  function restoreProgressBar(customTotal, endAtMs) {
     if (!Session.resting) return;
-    const remMs = Math.max(0, restEndAt - Date.now());
+    const endMs = Number(endAtMs) || ringAnimEndAt || Date.now();
+    const remMs = Math.max(0, endMs - Date.now());
     const rem = Math.max(0, Math.ceil(remMs / 1000));
     const total = Math.max(1, Number(customTotal) || Number(Settings.restDuration) || 60, rem);
     Session.restRemaining = rem;
     if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
     ringAnimTotalMs = total * 1000;
-    ringAnimEndAt = restEndAt;
+    ringAnimEndAt = endMs;
     const card = document.getElementById('timerCard');
     if (card) card.classList.toggle('rest-warn', rem <= 5 && rem > 0);
     _runBorderRing();
